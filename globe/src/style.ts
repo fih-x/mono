@@ -2,12 +2,14 @@
 // the colour (RGBA) and the width in pixels.
 export const STYLES = [[0.1, 0.35, 0.85, 1, 1.2], [0, 0, 0, 1, 1.2], [0, 0, 0, 0.55, 0.8], [0, 0, 0, 0.9, 1], [0, 0, 0, 0.6, 0.6], [0, 0, 0, 0.45, 0.5]];
 const MAJOR_ROADS = ['motorway', 'trunk', 'primary'];
+// Paths, tracks, ferries and service roads cover fields and lakes with noise rather than line art.
+const QUIET_ROADS = ['path', 'track', 'ferry', 'service'];
 
 // Water outlines (coasts, lakes), country and region borders, major and other roads, buildings; everything else is left out.
 export function styleOf(layer: string, properties: Record<string, string | number>): number | undefined {
 	const admin = Number(properties['admin_level']);
 	if (layer === 'water') return 0;
 	if (layer === 'boundary') return admin <= 2 ? 1 : admin <= 4 ? 2 : undefined;
-	if (layer === 'transportation') return MAJOR_ROADS.includes(String(properties['class'])) ? 3 : 4;
+	if (layer === 'transportation') return QUIET_ROADS.includes(String(properties['class'])) ? undefined : MAJOR_ROADS.includes(String(properties['class'])) ? 3 : 4;
 	return layer === 'building' ? 5 : undefined;
 }
