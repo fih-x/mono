@@ -66,7 +66,7 @@ function AccountPage() {
 				{passkeys.map((passkey) => (
 					<li key={passkey.id}>
 						Created {date(passkey.createdAt)}, last used {passkey.lastUsedAt === null ? 'never' : date(passkey.lastUsedAt)}{' '}
-						<button type="button" onClick={() => remove(passkey.id)}>Remove</button>
+						<button type="button" className="secondary" onClick={() => remove(passkey.id)}>Remove</button>
 						{lastPasskey === passkey.id ? ' Your last passkey cannot be removed.' : null}
 					</li>
 				))}
@@ -77,7 +77,7 @@ function AccountPage() {
 				<label>Name <input name="name" maxLength={64} required value={draft} onChange={(event) => setDraft(event.target.value)} /></label>
 				<button>Save</button>
 			</form>
-			<button type="button" onClick={deleteAccount}>Delete account</button>
+			<button type="button" className="danger" onClick={deleteAccount}>Delete account</button>
 			<button type="button" onClick={signOut}>Sign out</button>
 		</>
 	);
