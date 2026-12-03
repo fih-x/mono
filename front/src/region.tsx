@@ -168,7 +168,7 @@ function RegionPage() {
 							))}
 						</ul>
 					) : null}
-					<textarea name="message" aria-label="message" placeholder="Ask about the results, or add requirements…" rows={1} required />
+					<textarea name="message" aria-label="message" placeholder="Ask about the results, or add requirements…" rows={1} required onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form!.requestSubmit(); } }} />
 					<div className="actions">
 						<label className="icon-button ghost" aria-label="attach files">
 							<Icon name="paperclip" />
@@ -185,7 +185,7 @@ function RegionPage() {
 				<ol className="stepper" aria-label="stages">
 					{STAGES.map((title, index) => (
 						<li key={title}>
-							<button type="button" title={title} aria-current={index === current ? 'step' : undefined} className={index < current ? 'done' : undefined} onClick={() => go(index)}>{index + 1}</button>
+							<button type="button" title={title} aria-current={index === current ? 'step' : undefined} className={index < current ? 'done' : undefined} disabled={index === 3 && DATA.candidates.length === 0} onClick={() => go(index)}>{index + 1}</button>
 						</li>
 					))}
 				</ol>,
