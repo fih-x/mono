@@ -57,9 +57,9 @@ process.on('SIGINT', () => {
 	process.exit(130);
 });
 
-// back serves front/dist and landing/dist: rebuild them when their sources change. landing/style.css sits outside src; its
+// back serves front/dist (which bundles globe/) and landing/dist: rebuild them when their sources change. landing/style.css sits outside src; its
 // directory is watched (not the file) so editors that save by renaming over it keep triggering rebuilds.
-[['front', 3, 'front/src'], ['landing', 4, 'landing/src'], ['landing', 4, 'landing', 'style.css']].forEach(([workspace, index, path, only]) => {
+[['front', 3, 'front/src'], ['front', 3, 'globe/src'], ['landing', 4, 'landing/src'], ['landing', 4, 'landing', 'style.css']].forEach(([workspace, index, path, only]) => {
 	let pending;
 	watch(path, { recursive: only === undefined }, (_event, file) => {
 		if (only !== undefined && file !== only) return;

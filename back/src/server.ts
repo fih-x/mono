@@ -11,6 +11,8 @@ const SECURITY_HEADERS = {
 	'Referrer-Policy': 'strict-origin-when-cross-origin',
 	'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
 };
+// Only the globe document may fetch map tiles from OpenFreeMap; every other page keeps the strict policy.
+const GLOBE_CSP = SECURITY_HEADERS['Content-Security-Policy'].replace("connect-src 'self'", "connect-src 'self' https://tiles.openfreemap.org");
 
 export function createBack(productName: string, api: URL): Server {
 	return createServer((req, res) => {
@@ -24,7 +26,12 @@ export function createBack(productName: string, api: URL): Server {
 			res.writeHead(405, { Allow: 'GET, HEAD' }).end();
 			return;
 		}
+		if (pathname === '/globe') {
+			res.writeHead(302, { Location: '/app/globe' }).end();
+			return;
+		}
 		if (pathname.startsWith('/app/')) {
+			if (pathname === '/app/globe') res.setHeader('Content-Security-Policy', GLOBE_CSP);
 			const page = pathname.slice('/app'.length);
 			serveStatic(FRONT_ROOT, page === '/' ? '/index.html' : extname(page) === '' ? `${page}.html` : page, res, productName);
 			return;
