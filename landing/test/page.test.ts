@@ -17,3 +17,10 @@ test('the globe has 48 frames of 21 rows by 35 columns', () => {
 	for (const frame of frames) assert.deepEqual(frame.split('\n').map((line) => line.length), Array(21).fill(35));
 	assert.ok(HTML.includes('<div class="globe" aria-hidden="true"><pre>'));
 });
+
+test('the globe steps once per frame within a one-frame clip, and reduced motion stops every animation', () => {
+	const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+	assert.match(css, new RegExp(`\\.globe \\{[^}]*height: ${globeFrames()[0]!.split('\n').length}em;`));
+	assert.match(css, new RegExp(`steps\\(${globeFrames().length}\\) infinite`));
+	assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{\s*animation: none !important;\s*transition: none !important;/);
+});
