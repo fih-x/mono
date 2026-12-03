@@ -22,8 +22,9 @@ export function Stage({ number, title, done, summary, children }: { number: stri
 	);
 }
 
-// Below the threads: why the last send failed, if it did.
-export function ChatStatus({ notice }: { notice: string | undefined }) {
+// Below the threads: a spinner until the reply's first text, then why the last send failed, if it did.
+export function ChatStatus({ waiting, notice }: { waiting: boolean; notice: string | undefined }) {
+	if (waiting) return <p className="waiting" role="status"><span className="spinner" aria-hidden="true" /> Waiting for Claude…</p>;
 	return notice === undefined ? null : <p className="notice" role="alert">{notice}</p>;
 }
 
