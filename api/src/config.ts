@@ -13,6 +13,7 @@ export type Config = {
 	apiKey: string;
 	anthropicApiKey: string;
 	keenableApiKey: string;
+	anthropicModel: string;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -30,6 +31,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
 		apiKey: secret(env, 'CREEM_API_KEY_FILE'),
 		anthropicApiKey: secret(env, 'ANTHROPIC_API_KEY_FILE'),
 		keenableApiKey: secret(env, 'KEENABLE_API_KEY_FILE'),
+		anthropicModel: required(env, 'ANTHROPIC_MODEL'),
 	};
 }
 
