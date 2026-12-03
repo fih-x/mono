@@ -2,11 +2,12 @@ import { Input } from '@base-ui/react/input';
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { api, getJson, SESSION } from './api.ts';
+import { getJson, SESSION } from './api.ts';
 import { authorize, exchange } from './auth.ts';
 import { historyMessages, noticeFor, sendChat, startOpening } from './chat-stream.ts';
 import { boundsView, DEMO_HEATMAPS, placesOf, type Place } from './globe-data.ts';
 import { mountGlobe } from './globe-view.ts';
+import { chatPath, createProject, listProjects, projectHref } from './projects.ts';
 import { replyObjects } from './components/Answer.tsx';
 import { CandidateList, CandidateView } from './components/Candidates.tsx';
 import { PinCard } from './components/PinCard.tsx';
@@ -114,7 +115,7 @@ function RegionPage() {
 		update(at, (list) => [...list, { role: 'user', text }, { role: 'assistant', text: '' }]);
 		let replied = false;
 		const reply = { text: '', shown: 0 };
-		const { stop } = await sendChat(message, (piece) => {
+		const { stop } = await sendChat(CHAT, message, (piece) => {
 			replied = true;
 			reply.text += piece;
 			reply.shown = follow(reply.text, reply.shown);
@@ -193,6 +194,12 @@ function RegionPage() {
 						<Input id="region" className="input" value={region} onValueChange={setRegion} required />
 						<p>Where should the site be, and what does it need? Size, access, power, zoning, budget, timeline. Write it out or attach briefs as PDF.</p>
 						{thread(0)}
+						{EARLIER.length === 0 ? null : (
+							<nav className="stack" aria-label="earlier projects">
+								<p className="label muted">Earlier projects</p>
+								<ul>{EARLIER.map((project) => <li key={project.id}><a href={projectHref(project)}>{project.region}</a> <span className="mono muted">{new Date(project.createdAt).toLocaleDateString()}</span></li>)}</ul>
+							</nav>
+						)}
 						{told && DATA.parsed.length > 0 ? <div className="card"><p className="label">What I understood</p><Facts facts={DATA.parsed} /></div> : null}
 					</form>
 				</Stage>
@@ -266,20 +273,25 @@ function RegionPage() {
 const SIGNED_IN = new URLSearchParams(location.search).has('code');
 if (SIGNED_IN) SESSION.token = await exchange();
 else await authorize(undefined, location.pathname + location.search);
-// A new query from the landing page (new=1) starts a fresh conversation; the flag leaves the address so a reload keeps it.
+// A new query from the landing page (new=1) starts a project for its region; the flag leaves the address and the project's id
+// takes its place, so a reload reopens that project instead of starting another. ?project= picks the conversation; without
+// it api holds the newest project's.
 const QUERY = new URLSearchParams(location.search);
-const FIRST = SIGNED_IN && QUERY.has('new') ? QUERY.get('region') ?? '' : '';
+const STARTED = SIGNED_IN && QUERY.has('new') ? await createProject(QUERY.get('region') ?? '') : undefined;
 if (SIGNED_IN && QUERY.has('new')) {
-	await api('DELETE', '/api/chat');
 	QUERY.delete('new');
+	if (STARTED !== undefined) QUERY.set('project', STARTED.id);
 	history.replaceState(null, '', `${location.pathname}?${QUERY}`);
 }
+const CHAT = chatPath(QUERY.get('project'));
 // The conversation is kept on the server and shared with the chat page: it opens with what was said so far.
-const HISTORY = SIGNED_IN ? historyMessages(await getJson<{ role: Message['role']; content: string }[]>('/api/chat')) : [];
+const HISTORY = SIGNED_IN ? historyMessages(await getJson<{ role: Message['role']; content: string }[]>(CHAT)) : [];
+// The account's other projects, newest first, a few of them to go back to.
+const EARLIER = SIGNED_IN ? (await listProjects()).filter((project) => project.id !== QUERY.get('project')).slice(0, 5) : [];
 const BALANCE = SIGNED_IN ? await balance() : '0';
 // The landing query is the fresh conversation's first message, sent once as the page opens: the flag has left the address, so a
 // reload does not send it again.
-const OPENING = FIRST === '' ? undefined : startOpening(FIRST);
+const OPENING = STARTED === undefined ? undefined : startOpening(CHAT, STARTED.region);
 // Its reply drives the globe like a typed one: places fly and pin as they stream, and a reply with places but no fly_to frames
 // them when it ends.
 let openingShown = 0;

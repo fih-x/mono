@@ -33,8 +33,8 @@ export function noticeFor(stop: string, replied: boolean): string | undefined {
 
 // Sends one message and streams the reply into onText. Resolves to the stop reason, and whether api took the message: a refused
 // one (402 for too few credits, else error) is stored nowhere.
-export async function sendChat(message: string, onText: (text: string) => void): Promise<{ accepted: boolean; stop: string }> {
-	const res = await api('POST', '/api/chat', { message });
+export async function sendChat(chat: string, message: string, onText: (text: string) => void): Promise<{ accepted: boolean; stop: string }> {
+	const res = await api('POST', chat, { message });
 	if (!res.ok) return { accepted: false, stop: res.status === 402 ? 'insufficient_credits' : 'error' };
 	return { accepted: true, stop: await readChat(res.body!, onText) };
 }
@@ -46,7 +46,7 @@ export function historyMessages(turns: { role: Message['role']; content: string 
 
 // Sends the first message of a page outside React and keeps its turns for the page to read: the user's message at once, the reply
 // as it streams (dropped if no text came), then the stop reason. Every change is told to the listeners.
-export function startOpening(message: string) {
+export function startOpening(chat: string, message: string) {
 	const opening = { turns: [] as Message[], stop: undefined as string | undefined, listeners: new Set<() => void>() };
 	const set = (turns: Message[], stop?: string) => {
 		opening.turns = turns;
@@ -54,6 +54,6 @@ export function startOpening(message: string) {
 		opening.listeners.forEach((listener) => listener());
 	};
 	set([{ role: 'user', text: message }, { role: 'assistant', text: '' }]);
-	void sendChat(message, (piece) => set([opening.turns[0]!, { role: 'assistant', text: opening.turns[1]!.text + piece }])).then(({ stop }) => set(opening.turns[1]!.text === '' ? opening.turns.slice(0, 1) : opening.turns, stop));
+	void sendChat(chat, message, (piece) => set([opening.turns[0]!, { role: 'assistant', text: opening.turns[1]!.text + piece }])).then(({ stop }) => set(opening.turns[1]!.text === '' ? opening.turns.slice(0, 1) : opening.turns, stop));
 	return opening;
 }

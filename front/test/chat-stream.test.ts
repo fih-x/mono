@@ -24,10 +24,10 @@ test('sendChat streams an accepted reply, and reports refusals (402 as too few c
 	const sent: unknown[] = [];
 	Object.assign(globalThis, { fetch: async (_url: string, init: RequestInit) => (sent.push(JSON.parse(String(init.body))), answers.shift()) });
 	const texts: string[] = [];
-	assert.deepEqual(await sendChat('Region: Bern\n\nhello', (text) => texts.push(text)), { accepted: true, stop: 'end_turn' });
+	assert.deepEqual(await sendChat('/api/chat', 'Region: Bern\n\nhello', (text) => texts.push(text)), { accepted: true, stop: 'end_turn' });
 	assert.deepEqual([texts, sent[0]], [['Hi'], { message: 'Region: Bern\n\nhello' }]);
-	assert.deepEqual(await sendChat('x', () => {}), { accepted: false, stop: 'insufficient_credits' });
-	assert.deepEqual(await sendChat('x', () => {}), { accepted: false, stop: 'error' });
+	assert.deepEqual(await sendChat('/api/chat', 'x', () => {}), { accepted: false, stop: 'insufficient_credits' });
+	assert.deepEqual(await sendChat('/api/chat', 'x', () => {}), { accepted: false, stop: 'error' });
 });
 
 // Bendik's case: /app/region?region=give+cookie%0D%0A, a message typed, and the send refused (no credits) or the reply failed.
@@ -38,8 +38,8 @@ test('a refused or failed send of the region page always ends in a visible notic
 	const answers = [new Response(null, { status: 402 }), new Response(failed())];
 	const sent: unknown[] = [];
 	Object.assign(globalThis, { fetch: async (_url: string, init: RequestInit) => (sent.push(JSON.parse(String(init.body))), answers.shift()) });
-	const refused = await sendChat(message, () => {});
-	const broken = await sendChat(message, () => {});
+	const refused = await sendChat('/api/chat', message, () => {});
+	const broken = await sendChat('/api/chat', message, () => {});
 	assert.deepEqual(sent, [{ message: 'Region: give cookie\r\n\n\nhello' }, { message: 'Region: give cookie\r\n\n\nhello' }]);
 	assert.equal(noticeFor(refused.stop, false), NOTICES.get('insufficient_credits'));
 	assert.equal(noticeFor(broken.stop, false), NOTICES.get('error'));
@@ -63,11 +63,11 @@ test('the landing query is sent once as the first message: shown at once, the re
 	const answers = [new Response(reply()), new Response(null, { status: 402 })];
 	const sent: unknown[] = [];
 	Object.assign(globalThis, { fetch: async (_url: string, init: RequestInit) => (sent.push(JSON.parse(String(init.body))), answers.shift()) });
-	const opening = startOpening('within 40 km of Zurich');
+	const opening = startOpening('/api/chat', 'within 40 km of Zurich');
 	assert.deepEqual(opening.turns, [{ role: 'user', text: 'within 40 km of Zurich' }, { role: 'assistant', text: '' }]);
 	await new Promise<void>((done) => opening.listeners.add(() => opening.stop !== undefined && done()));
 	assert.deepEqual([opening.turns, opening.stop, sent], [[{ role: 'user', text: 'within 40 km of Zurich' }, { role: 'assistant', text: '[{"type":"info","msg":"Hi"}]' }], 'end_turn', [{ message: 'within 40 km of Zurich' }]]);
-	const refused = startOpening('within 40 km of Zurich');
+	const refused = startOpening('/api/chat', 'within 40 km of Zurich');
 	await new Promise<void>((done) => refused.listeners.add(() => refused.stop !== undefined && done()));
 	assert.deepEqual([refused.turns, refused.stop], [[{ role: 'user', text: 'within 40 km of Zurich' }], 'insufficient_credits']);
 });
