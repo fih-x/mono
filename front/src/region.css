@@ -7,8 +7,127 @@ body {
 	color: #000;
 }
 
+.side {
+	position: sticky;
+	top: 0;
+	height: 100vh;
+}
+
 .map {
+	height: 100%;
 	background: #e7e9ec;
+}
+
+/* Over the map: clicks fall through to it except on the overlay's own controls. */
+#overlay {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+#overlay header,
+.candidates,
+.report {
+	pointer-events: auto;
+}
+
+.candidates {
+	position: absolute;
+	top: 25px;
+	left: 30px;
+	min-width: 146px;
+	box-sizing: border-box;
+	padding: 13px 14px 16px;
+	background: #d9d9d9;
+}
+
+#overlay h2 {
+	margin: 0 0 6px;
+}
+
+.candidates ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#overlay button,
+#overlay select {
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	cursor: pointer;
+}
+
+.candidate {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.candidate header {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	height: 54px;
+	padding-left: 16px;
+}
+
+.candidate h2 {
+	line-height: 1.1;
+}
+
+#overlay .back {
+	font-size: 24px;
+}
+
+.views {
+	display: flex;
+	justify-content: space-around;
+	align-items: center;
+	width: 193px;
+	height: 35px;
+	margin: 0 auto;
+	background: #fff;
+}
+
+#overlay .views button {
+	width: 66px;
+	height: 21px;
+}
+
+#overlay .views [aria-pressed='true'] {
+	background: #d9d9d9;
+}
+
+/* The grey frame around the map is the window's shadow, so the window itself stays see-through. */
+.window {
+	position: relative;
+	flex: 1;
+	margin: 0 12px 11px 10px;
+	border-radius: 30px;
+	box-shadow: 0 0 0 100vmax #d9d9d9;
+}
+
+.window .candidates {
+	top: 23px;
+	left: 21px;
+	border-radius: 19px;
+}
+
+.pdf .window {
+	overflow: auto;
+	background: #fff;
+}
+
+.report {
+	display: block;
+	padding: 2rem 5rem;
 }
 
 .panel {
@@ -193,5 +312,10 @@ ul {
 	body {
 		grid-template-columns: 1fr;
 		grid-template-rows: 40vh auto;
+	}
+
+	.side {
+		position: relative;
+		height: auto;
 	}
 }
