@@ -1,5 +1,5 @@
 # The whole stack: `docker compose up --build`, then http://localhost:$PORT. Only back is published; mysql and database sit on
-# an internal network without internet access, and api also joins the default network to reach Google, Creem and Anthropic.
+# an internal network without internet access, and api also joins the default network to reach Google, Creem, Keenable and Anthropic.
 # Each container gets only the key files it needs, as compose secrets under /run/secrets.
 # For `npm run dev`, start only MySQL with its port: `docker compose -f docker-compose.yml -f compose.dev.yml up -d mysql`.
 x-mysql: &mysql
@@ -68,6 +68,7 @@ services:
       CREEM_WEBHOOK_SECRET_FILE: /run/secrets/creem-test-webhook-secret
       ANTHROPIC_API_KEY_FILE: /run/secrets/anthropic-api-key
       KEENABLE_API_KEY_FILE: /run/secrets/keenable-api-key
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:?set ANTHROPIC_MODEL in .env}
     secrets: [database-token, google-client-id, google-client-secret, creem-test-api-key, creem-test-webhook-secret, anthropic-api-key, keenable-api-key]
     networks: [internal, default]
     depends_on: [database]
