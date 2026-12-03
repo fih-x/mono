@@ -25,6 +25,8 @@ test('an unknown client or redirect_uri gets 400 and is never redirected to', as
 test('a request without an S256 challenge goes back to the client as invalid_request', async () => {
 	const { location } = await authorize({ ...QUERY, code_challenge_method: 'plain' });
 	assert.equal(location.href, `${CALLBACK}?error=invalid_request&state=s1`);
+	const { state: _state, ...stateless } = QUERY;
+	assert.equal((await authorize(stateless)).location.href, `${CALLBACK}?error=invalid_request`);
 });
 
 test('without a session, or with prompt=login, the user is sent to sign-in with the request', async () => {
