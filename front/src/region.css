@@ -209,6 +209,61 @@ input[type='file'] {
 	background: var(--muted);
 }
 
+.report {
+	position: relative;
+	flex: 1;
+	overflow: auto;
+	padding: 24px;
+	background: var(--muted);
+}
+
+.page {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	width: 560px;
+	max-width: 100%;
+	margin: 0 auto;
+	padding: 48px;
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	background: #fff;
+}
+
+.page h2 {
+	font: 600 20px/28px var(--sans);
+	letter-spacing: -0.2px;
+}
+
+.page h3 {
+	font: 600 15px/22px var(--sans);
+	letter-spacing: -0.075px;
+}
+
+.page hr {
+	width: 100%;
+	margin: 0;
+	border: 0;
+	border-top: 1px solid var(--border);
+}
+
+.page .facts {
+	gap: 0;
+}
+
+.page .facts div {
+	padding: 6px 0;
+	border-bottom: 1px solid var(--border);
+}
+
+/* Stays at the bottom of the report while it scrolls. */
+.quote {
+	position: sticky;
+	bottom: 0;
+	display: flex;
+	margin: 16px auto 0;
+}
+
 /* Middle: the chat, with the stages scrolling between a fixed header and footer. */
 .panel {
 	display: flex;
@@ -683,9 +738,4 @@ button.card:hover,
 	.cards {
 		grid-template-columns: 1fr;
 	}
-}
-
-.report {
-	display: block;
-	padding: 2rem 5rem;
 }
