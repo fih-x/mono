@@ -82,6 +82,15 @@ button {
 	color: #fff;
 }
 
+button:disabled {
+	opacity: 0.6;
+	cursor: progress;
+}
+
+.error {
+	color: #b42318;
+}
+
 button.danger {
 	border: 1px solid #b42318;
 	background: #fff;

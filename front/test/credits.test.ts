@@ -11,7 +11,7 @@ const ANSWERS: Record<string, unknown> = {
 const PAGE = { assigned: '' };
 Object.assign(globalThis, {
 	location: { origin: 'http://localhost:8020', assign: (url: string) => (PAGE.assigned = url) },
-	fetch: async (url: string, init: RequestInit) => (REQUESTS.push({ url, method: String(init.method), body: init.body && JSON.parse(String(init.body)) }), ANSWERS[url] === undefined ? Response.json({ error: 'unknown_product' }, { status: 400 }) : Response.json(ANSWERS[url])),
+	fetch: async (url: string, init: RequestInit) => (REQUESTS.push({ url, method: String(init.method), body: init.body && JSON.parse(String(init.body)) }), ANSWERS[url] === undefined ? Response.json({ error: 'internal' }, { status: 502 }) : Response.json(ANSWERS[url])),
 });
 
 test('the balance loads as the exact decimal string', async () => {
@@ -31,10 +31,10 @@ test('a pack checkout sends the product and navigates to the returned checkout U
 	assert.equal(PAGE.assigned, 'https://checkout.creem.test/ch_1');
 });
 
-test('a failed checkout does not navigate', async () => {
+test('a failed checkout (5xx) reports failure and does not navigate', async () => {
 	PAGE.assigned = '';
 	ANSWERS['/api/credits/checkout'] = undefined;
-	await assert.rejects(checkout('prod_pack'));
+	assert.equal(await checkout('prod_pack'), false);
 	assert.equal(PAGE.assigned, '');
 });
 

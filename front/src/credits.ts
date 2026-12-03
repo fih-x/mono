@@ -29,8 +29,10 @@ export class CreditsBoundary extends Component<{ children: ReactNode }, { failed
 	}
 }
 
-export async function checkout(productId: string): Promise<void> {
+// True when the browser is on its way to Creem's checkout; false when api refused, so the page can say so.
+export async function checkout(productId: string): Promise<boolean> {
 	const res = await api('POST', '/api/credits/checkout', { product_id: productId });
-	if (!res.ok) throw new Error(`Checkout failed: ${res.status}`);
+	if (!res.ok) return false;
 	location.assign(((await res.json()) as { checkout_url: string }).checkout_url);
+	return true;
 }
