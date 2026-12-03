@@ -47,6 +47,9 @@ export function proxy(api: URL, req: IncomingMessage, res: ServerResponse, trust
 			res.writeHead(apiRes.statusCode!, responseHeaders);
 			pipeline(apiRes, res, () => {});
 		});
+		// A client that leaves takes api's request with it: api sees its connection close and stops the work (a chat reply stops
+		// Claude and Keenable, and settles its hold).
+		res.on('close', () => upstream.destroy());
 		upstream.on('error', () => res.writeHead(502).end());
 		upstream.end(body);
 	});
