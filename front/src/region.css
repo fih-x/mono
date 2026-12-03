@@ -232,6 +232,112 @@ main {
 	color: var(--muted-foreground);
 }
 
+.cards {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 12px;
+}
+
+.cards li,
+.cards button {
+	height: 100%;
+}
+
+.cards button {
+	gap: 12px;
+	width: 100%;
+	font: inherit;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.card .head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.card .head .title {
+	flex: 1;
+}
+
+.badge {
+	align-self: flex-start;
+	padding: 2px 8px;
+	border: 1px solid var(--foreground);
+	border-radius: 4px;
+	background: var(--foreground);
+	font: 500 11px/16px var(--mono);
+	letter-spacing: 0.44px;
+	text-transform: uppercase;
+	color: var(--primary-foreground);
+}
+
+.badge.outline {
+	border-color: var(--border);
+	background: none;
+	color: var(--foreground);
+}
+
+.apis {
+	gap: 0;
+	padding: 0;
+	overflow: hidden;
+}
+
+.api {
+	display: grid;
+	grid-template-columns: 16px 1fr auto;
+	align-items: center;
+	column-gap: 12px;
+	padding: 8px 16px;
+	border-bottom: 1px solid var(--border);
+	cursor: pointer;
+}
+
+.api .small {
+	grid-column: 2;
+}
+
+.api .mono {
+	grid-row: 1 / 3;
+	grid-column: 3;
+}
+
+.api .checkbox {
+	grid-row: 1 / 3;
+}
+
+.checkbox {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	width: 16px;
+	height: 16px;
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	background: var(--card);
+}
+
+.checkbox[data-checked] {
+	border-color: var(--foreground);
+	background: var(--foreground);
+	color: var(--primary-foreground);
+}
+
+.checkbox .icon {
+	width: 12px;
+	height: 12px;
+}
+
+.total {
+	display: flex;
+	justify-content: space-between;
+	padding: 12px 16px;
+	background: var(--muted);
+}
+
 .footer {
 	display: flex;
 	flex: none;
@@ -570,22 +676,4 @@ button.card:hover,
 .report {
 	display: block;
 	padding: 2rem 5rem;
-}
-
-.results {
-	min-height: 230px;
-	margin: 0;
-	padding: 1rem 1.5rem;
-	background: #d9d9d9;
-	list-style: none;
-}
-
-#hard .results {
-	min-height: 329px;
-}
-
-.apis {
-	min-height: 53px;
-	margin-top: 0.6rem;
-	background: #d9d9d9;
 }
