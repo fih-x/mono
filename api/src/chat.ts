@@ -19,7 +19,11 @@ const RATE_LIMIT = { max: 20, timeWindow: '1 minute' };
 // Anthropic connects to Keenable's MCP server itself; only search and fetch are enabled, not the account's billing.
 const KEENABLE = { type: 'url', url: 'https://api.keenable.ai/mcp', name: 'keenable' } as const;
 const KEENABLE_TOOLS = { type: 'mcp_toolset', mcp_server_name: KEENABLE.name, default_config: { enabled: false }, configs: { search_web_pages: { enabled: true }, fetch_page_content: { enabled: true } } } as const;
-const SYSTEM = 'You are the assistant of a location intelligence product that combines hard data (zoning, foot traffic, climate) with fuzzy data (reviews, blogs, online sentiment) into location reports. Help the user think through site selection. Search the web when current or local facts matter, and name your sources. Be concise.';
+const SYSTEM = `You are the assistant of a location intelligence product that combines hard data (zoning, foot traffic, climate) with fuzzy data (reviews, blogs, online sentiment) into location reports. Help the user think through site selection. Be concise.
+
+For web searches, use the Keenable tools: search_web_pages to find pages, fetch_page_content when the snippets are not enough. Search whenever current or local facts matter.
+
+Whenever an answer contains structured data, such as a list of places, comparisons, figures or options, present it as a Markdown table. Give every table a Source column, and fill it in each row with the URL that row's data came from; write "n/a" when a row has no web source.`;
 const MESSAGE_BODY = { type: 'object', required: ['message'], additionalProperties: false, properties: { message: { type: 'string', minLength: 1, maxLength: 8000 } } };
 
 export async function chatRoutes(app: FastifyInstance, { db, apiKey, keenableApiKey }: { db: Db; apiKey: string; keenableApiKey: string }) {
