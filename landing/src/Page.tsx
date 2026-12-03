@@ -1,8 +1,11 @@
+import { globeFrames } from './globe.ts';
+
 const POINTS = [
 	['Hard data:', 'zoning laws, foot traffic from major GIS providers, and climate, such as expected days above a certain temperature.'],
 	['Fuzzy data:', 'reviews of nearby shops, travel blogs and online sentiment.'],
 	['One conclusive report:', "both sources combined into insight you couldn't integrate like this before."],
 ];
+const GLOBE = globeFrames().join('\n');
 
 // Rendered once at build time to static HTML; back replaces {{PRODUCT_NAME}} when serving it.
 export function Page() {
@@ -23,6 +26,7 @@ export function Page() {
 					</nav>
 				</header>
 				<main>
+					<div className="globe" aria-hidden="true"><pre>{GLOBE}</pre></div>
 					<h1>Find the right location, with hard data and real-world sentiment in one report.</h1>
 					<p className="lead">{'{{PRODUCT_NAME}}'} combines hard data and fuzzy data into a conclusive location report for your next store, new construction, datacenter or solar farm.</p>
 					<a href="/app/sign-up" className="primary">Sign up</a>
