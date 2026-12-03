@@ -3,4 +3,5 @@ packages:
   - front
   - api
   - database
+  - globe
   - back

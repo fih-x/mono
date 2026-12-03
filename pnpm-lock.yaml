@@ -71,6 +71,8 @@ importers:
         specifier: ^4.0.1
         version: 4.0.1
 
+  globe: {}
+
   landing:
     devDependencies:
       '@types/react':
