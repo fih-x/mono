@@ -1,0 +1,72 @@
+import { useState, useSyncExternalStore, type FormEvent } from 'react';
+import { createRoot } from 'react-dom/client';
+import { api, getJson } from './api.ts';
+import { readChat } from './chat-stream.ts';
+
+interface Turn {
+	role: 'user' | 'assistant';
+	content: string;
+}
+
+const BALANCE_POLL_MS = 2000;
+// A Map, not an object literal, so an unexpected stop reason cannot match an inherited key.
+const NOTICES = new Map([
+	['insufficient_credits', 'Not enough credits: each reply holds 60 until it is charged.'],
+	['max_tokens', 'The reply was cut off at its length limit.'],
+	['refusal', 'Claude declined to answer.'],
+	['error', 'The reply failed.'],
+]);
+
+// Fetched before React mounts, so the page renders without effects or Suspense.
+const HISTORY = await getJson<Turn[]>('/api/chat');
+// Polled outside React so the balance moves live through each reply's hold and refund; components read it with useSyncExternalStore.
+const BALANCE = { value: (await getJson<{ balance: string }>('/api/credits/balance')).balance, listeners: new Set<() => void>() };
+setInterval(async () => {
+	BALANCE.value = (await getJson<{ balance: string }>('/api/credits/balance')).balance;
+	BALANCE.listeners.forEach((listener) => listener());
+}, BALANCE_POLL_MS);
+
+function subscribe(listener: () => void) {
+	BALANCE.listeners.add(listener);
+	return () => BALANCE.listeners.delete(listener);
+}
+
+function ChatPage() {
+	const balance = useSyncExternalStore(subscribe, () => BALANCE.value);
+	const [turns, setTurns] = useState(HISTORY);
+	const [draft, setDraft] = useState('');
+	const [pending, setPending] = useState(false);
+	const [notice, setNotice] = useState<string>();
+	async function send(event: FormEvent) {
+		event.preventDefault();
+		setPending(true);
+		setNotice(undefined);
+		setDraft('');
+		setTurns((current) => [...current, { role: 'user', content: draft }, { role: 'assistant', content: '' }]);
+		const res = await api('POST', '/api/chat', { message: draft });
+		// A refused request stores nothing, so its placeholder turns go away again.
+		if (!res.ok) setTurns((current) => current.slice(0, -2));
+		const stop = res.ok ? await readChat(res.body!, (text) => setTurns((current) => [...current.slice(0, -1), { role: 'assistant', content: current.at(-1)!.content + text }])) : res.status === 402 ? 'insufficient_credits' : 'error';
+		setNotice(NOTICES.get(stop));
+		setPending(false);
+	}
+	async function clear() {
+		if ((await api('DELETE', '/api/chat')).ok) setTurns([]);
+	}
+	return (
+		<>
+			<h1>Chat</h1>
+			<p>Balance: <span>{balance}</span> credits · <a href="/app/">Account</a></p>
+			<ol className="chat">{turns.map((turn, index) => <li key={index} className={turn.role}>{turn.content}</li>)}</ol>
+			{notice === undefined ? null : <p className="error">{notice}</p>}
+			<form onSubmit={send}>
+				<label>Message <input name="message" maxLength={8000} required value={draft} onChange={(event) => setDraft(event.target.value)} /></label>
+				<button disabled={pending}>Send</button>
+			</form>
+			<button type="button" className="danger" disabled={pending} onClick={clear}>Clear history</button>
+		</>
+	);
+}
+
+document.title = 'Chat';
+createRoot(document.querySelector('#root')!).render(<ChatPage />);

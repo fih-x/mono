@@ -129,3 +129,11 @@ input {
 	border-radius: 0.5rem;
 	font: inherit;
 }
+
+.chat li {
+	white-space: pre-wrap;
+}
+
+.chat .user {
+	font-weight: 600;
+}
