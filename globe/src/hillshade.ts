@@ -23,6 +23,8 @@ export class HillshadeLayer implements Layer {
 	readonly pending = new Map<string, AbortController>();
 	readonly failed = new Map<string, number>();
 	readonly since = new Map<string, number>();
+	// Visible tiles drawn in full stay so while a neighbour loads, as in BaseMapLayer.
+	readonly shown = new Set<string>();
 	gpu!: Gpu;
 	pipeline!: GPURenderPipeline;
 	group!: GPUBindGroup;
@@ -51,11 +53,14 @@ export class HillshadeLayer implements Layer {
 		stream(new Set([...streamed(visible, this.pending)].filter((key) => (this.failed.get(key) ?? 0) <= Date.now())), this.cache, this.pending, (key, signal) => this.load(key, signal));
 		for (const key of visible) if (!this.since.has(key)) this.since.set(key, now);
 		for (const key of this.since.keys()) if (!visible.has(key)) this.since.delete(key);
+		for (const key of this.shown) if (!visible.has(key)) this.shown.delete(key);
 		const readyAt = (key: string) => { const tile = this.cache.entries.get(key); return tile && Math.max(tile.ready, this.since.get(key) ?? 0); };
 		pass.setPipeline(this.pipeline);
 		pass.setBindGroup(0, this.group);
 		pass.setIndexBuffer(this.indices, 'uint32');
-		for (const [key, opacity] of drawable(visible, readyAt, now)) {
+		const opacities = drawable(visible, readyAt, now, (key) => this.shown.has(key));
+		for (const [key, opacity] of opacities) if (opacity === 1 && visible.has(key)) this.shown.add(key);
+		for (const [key, opacity] of opacities) {
 			const tile = this.cache.get(key)!;
 			this.gpu.device.queue.writeBuffer(tile.uniform, 0, new Float32Array([0, 1, 2, 3].map((k) => (k < 3 ? tile.center[k]! - frame.eye[k]! : opacity * standInWeight(Number(key.split('/')[0]), frame.zoom)))));
 			pass.setBindGroup(1, tile.group);

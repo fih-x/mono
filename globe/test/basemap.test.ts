@@ -98,6 +98,22 @@ test('cached tiles that come into view fade in rather than appear at once', () =
 	assert.deepEqual(drawn, ['0/0/0']);
 });
 
+test('tiles shown in full stay drawn when a neighbour in view is missing again, as when the view turns', () => {
+	Object.assign(globalThis, { fetch: () => new Promise(() => {}) });
+	const [layer, now] = [new BaseMapLayer(), performance.now];
+	Object.assign(layer, { gpu: { device: { queue: { writeBuffer: () => {} } } } });
+	for (const key of ['0/0/0', '1/0/0', '1/1/0', '1/0/1', '1/1/1']) layer.cache.set(key, { center: [0, 0, 0], segments: key, count: 1, ready: 0, faceCount: 0 } as never);
+	const drawn: string[] = [];
+	const pass = { setPipeline: () => {}, setBindGroup: () => {}, setVertexBuffer: (_: number, key: string) => drawn.push(key), draw: () => {} } as never;
+	const frame = { camera: { lon: 10, lat: 45, altitude: 4, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 }, zoom: 1, eye: [0, 0, 3] } as never;
+	for (const t of [0, 1000]) (performance.now = () => t), layer.draw(pass, frame);
+	layer.cache.entries.delete('1/1/1');
+	drawn.length = 0;
+	layer.draw(pass, frame);
+	performance.now = now;
+	assert.deepEqual(drawn.filter((key) => key.startsWith('1/')).sort(), ['1/0/0', '1/0/1', '1/1/0']);
+});
+
 test('every building face is drawn before any line, since lines write no depth to protect them', () => {
 	Object.assign(globalThis, { fetch: () => new Promise(() => {}) });
 	const layer = new BaseMapLayer();

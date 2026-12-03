@@ -52,6 +52,8 @@ export class BaseMapLayer implements Layer {
 	readonly failed = new Map<string, number>();
 	// When each visible tile came into view: a cached tile fades in from then rather than appearing at once.
 	readonly since = new Map<string, number>();
+	// The visible tiles drawn in full: rotating the view must not hide them again while a new neighbour loads.
+	readonly shown = new Set<string>();
 	gpu!: Gpu;
 	pipeline!: GPURenderPipeline;
 	group!: GPUBindGroup;
@@ -88,9 +90,12 @@ export class BaseMapLayer implements Layer {
 		const now = performance.now();
 		for (const key of visible) if (!this.since.has(key)) this.since.set(key, now);
 		for (const key of this.since.keys()) if (!visible.has(key)) this.since.delete(key);
+		for (const key of this.shown) if (!visible.has(key)) this.shown.delete(key);
 		const readyAt = (key: string) => { const tile = this.cache.entries.get(key); return tile && Math.max(tile.ready, this.since.get(key) ?? 0); };
 		// Drawing refreshes each drawn tile in the LRU, so tiles standing in for missing ones are not evicted meanwhile.
-		const tiles = [...drawable(visible, readyAt, now)].map(([key, opacity]) => [this.cache.get(key)!, opacity] as const).filter(([tile]) => tile.count > 0);
+		const opacities = drawable(visible, readyAt, now, (key) => this.shown.has(key));
+		for (const [key, opacity] of opacities) if (opacity === 1 && visible.has(key)) this.shown.add(key);
+		const tiles = [...opacities].map(([key, opacity]) => [this.cache.get(key)!, opacity] as const).filter(([tile]) => tile.count > 0);
 		// All faces first: lines write no depth, so a face drawn after a line in front of it would paint over that line.
 		pass.setPipeline(this.facePipeline);
 		pass.setBindGroup(0, this.faceGroup);
