@@ -4,7 +4,7 @@ import type { Camera } from 'globe/src/geometry.ts';
 import { HeatmapLayer } from 'globe/src/heatmap.ts';
 import { HillshadeLayer } from 'globe/src/hillshade.ts';
 import { createRenderer } from 'globe/src/renderer.ts';
-import { heatmapPixels } from './globe-data.ts';
+import { heatmapPixels, wheelAltitude } from './globe-data.ts';
 
 // Line art on white: the globe's fill, a shade off the white background so its edge shows (RGBA).
 const [GLOBE, BACKGROUND] = [[0.97, 0.97, 0.97, 1], [1, 1, 1, 1]];
@@ -41,7 +41,7 @@ export async function mountGlobe(canvas: HTMLCanvasElement) {
 	canvas.addEventListener('wheel', (event) => {
 		event.preventDefault();
 		Object.assign(motion, { flight: undefined, orbit: false });
-		camera.altitude = Math.max(1e-4, Math.min(10, camera.altitude * Math.exp(event.deltaY * 0.001)));
+		camera.altitude = wheelAltitude(camera.altitude, event.deltaY, event.deltaMode, canvas.clientHeight);
 	}, { passive: false });
 	const frame = () => {
 		[canvas.width, canvas.height] = [canvas.clientWidth * devicePixelRatio, canvas.clientHeight * devicePixelRatio];

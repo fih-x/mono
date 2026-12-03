@@ -21,3 +21,10 @@ const BUMPS: Record<string, number[][]> = {
 	noise: [[0.2, 0.5, 0.03, 1], [0.4, 0.5, 0.03, 1], [0.6, 0.5, 0.03, 1], [0.8, 0.5, 0.03, 1], [0.5, 0.2, 0.12, 0.4]],
 };
 export const DEMO_HEATMAPS: Record<string, number[][]> = Object.fromEntries(Object.entries(BUMPS).map(([name, bumps]) => [name, Array.from({ length: 64 }, (_, y) => Array.from({ length: 64 }, (_, x) => Math.min(1, bumps.reduce((sum, [u, v, spread, weight]) => sum + weight! * Math.exp(-((x / 63 - u!) ** 2 + (y / 63 - v!) ** 2) / (2 * spread! ** 2)), 0))))]));
+
+// Wheel zoom: about 45% closer per 100 px notch (line and page wheels count as 16 px and a page height), within the camera's range.
+const ZOOM_PER_PIXEL = 0.006;
+export function wheelAltitude(altitude: number, deltaY: number, deltaMode: number, pageHeight: number): number {
+	const pixels = deltaY * (deltaMode === 1 ? 16 : deltaMode === 2 ? pageHeight : 1);
+	return Math.max(1e-4, Math.min(10, altitude * Math.exp(pixels * ZOOM_PER_PIXEL)));
+}
