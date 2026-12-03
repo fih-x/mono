@@ -22,7 +22,7 @@ const npm = (workspace, script, env) => spawnSync('npm', ['run', '-s', script, '
 
 // Wait for MySQL on TCP, then pin its RSA public key, which database/ needs for password auth without TLS.
 for (let attempt = 0; inMysql('mysqladmin', 'ping', '-h127.0.0.1', '--silent').status !== 0; attempt++) {
-	if (attempt === 60) throw new Error('MySQL is not up: run `docker compose up -d`');
+	if (attempt === 60) throw new Error('MySQL is not up: run `docker compose -f docker-compose.yml -f compose.dev.yml up -d mysql`');
 	await new Promise((done) => setTimeout(done, 1000));
 }
 mkdirSync('.dev', { recursive: true });

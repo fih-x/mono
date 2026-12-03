@@ -1,11 +1,15 @@
 # mono
 
+## Run the whole stack
+
+`docker compose up --build` (needs .env and KEYS_DIR as below), then http://localhost:$PORT.
+
 ## Local development
 
 ```sh
 npm install
 cp .env.example .env        # then adjust; secrets are files in KEYS_DIR
-docker compose up -d        # MySQL 8.4 on 127.0.0.1
+docker compose -f docker-compose.yml -f compose.dev.yml up -d mysql   # MySQL 8.4 on 127.0.0.1
 npm run dev                 # provision + migrate, then database, api and back in watch mode on http://localhost:8020
 ```
 
