@@ -19,16 +19,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1, version from packageManager
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 20, cache: npm }
-      - run: npm ci --ignore-scripts
+        with: { node-version: 20, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - id: pick
         name: Pick workspaces
         run: |
           all="landing front api database back"
           if [ "${{ github.event_name }}" = push ]; then echo "workspaces=$all" >> "$GITHUB_OUTPUT"; exit 0; fi
           changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
-          if echo "$changed" | grep -qE '^(package\.json|package-lock\.json|tsconfig\.base\.json|\.github/)'; then echo "workspaces=$all" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if echo "$changed" | grep -qE '^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.base\.json|\.github/)'; then echo "workspaces=$all" >> "$GITHUB_OUTPUT"; exit 0; fi
           picked=""
           for ws in $all; do echo "$changed" | grep -q "^$ws/" && picked="$picked $ws"; done
           # back's tests build front and landing.
@@ -51,4 +52,4 @@ jobs:
           MYSQL_MIGRATE_PASSWORD_FILE: ${{ runner.temp }}/keys/mysql-migrate-password.txt
           MYSQL_APP_PASSWORD_FILE: ${{ runner.temp }}/keys/mysql-app-password.txt
           MYSQL_PUBLIC_KEY_FILE: ${{ runner.temp }}/keys/public-key.pem
-        run: for ws in ${{ steps.pick.outputs.workspaces }}; do npm run typecheck -w "$ws" && npm test -w "$ws" || exit 1; done
+        run: for ws in ${{ steps.pick.outputs.workspaces }}; do pnpm --filter "$ws" run typecheck && pnpm --filter "$ws" test || exit 1; done
