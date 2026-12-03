@@ -1,8 +1,8 @@
-# A push to arbobendik/main that changes service code or a Dockerfile publishes the three images to GHCR, tagged with the sha.
+# A push to main (a merged ship PR) that changes service code or a Dockerfile publishes the three images to GHCR, tagged with the sha.
 name: cd
 on:
   push:
-    branches: [arbobendik/main]
+    branches: [main]
     paths: ['*/Dockerfile', 'database/src/**', 'database/migrations/**', 'api/src/**', 'back/src/**', 'front/src/**', 'landing/src/**', 'landing/style.css', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']
 concurrency:
   group: ${{ github.workflow }}
