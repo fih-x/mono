@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { requireAccount } from '../bearer.ts';
-import type { Db } from '../db.ts';
+import { selectRows, type Db } from '../db.ts';
 import type { CreditsConfig } from './config.ts';
 import { webhook } from './webhook.ts';
 
@@ -11,6 +11,11 @@ const CHECKOUT_BODY = { type: 'object', required: ['product_id'], properties: { 
 export const credits: FastifyPluginAsync<CreditsOptions> = async (app, { db, webhookSecret, products, apiBase, apiKey, publicOrigin }) => {
 	await app.register(webhook, { db, webhookSecret, products });
 	app.get('/products', async () => [...products].map(([product_id, credits]) => ({ product_id, credits })));
+	// No balance row yet means the account has never bought credits. BIGINT arrives as a decimal string and stays one.
+	app.get('/balance', { preHandler: requireAccount(db) }, async (request) => {
+		const rows = await selectRows(db, 'SELECT balance FROM credit_balances WHERE account_id = ?', [request.accountId]);
+		return { balance: String(rows[0]?.balance ?? 0) };
+	});
 	app.post<{ Body: { product_id: string } }>('/checkout', { preHandler: requireAccount(db), schema: { body: CHECKOUT_BODY } }, async (request, reply) => {
 		if (!products.has(request.body.product_id)) return reply.code(400).send({ error: 'unknown_product' });
 		const response = await fetch(`${apiBase}/v1/checkouts`, {
