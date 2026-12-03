@@ -1,3 +1,18 @@
 # database
 
 Database server.
+
+## Local MySQL
+
+```sh
+docker run -d --name <name> -p 127.0.0.1:<port>:3306 \
+  -v <keys>/mysql-root-password.txt:/run/secrets/mysql-root-password:ro \
+  -e MYSQL_ROOT_PASSWORD_FILE=/run/secrets/mysql-root-password mysql:8.4
+```
+
+## Environment
+
+Secrets are passed as file paths (`*_FILE`); trailing whitespace is stripped. `MYSQL_PUBLIC_KEY_FILE` pins the server's RSA key for password auth without TLS: `docker cp <name>:/var/lib/mysql/public_key.pem <path>`.
+
+- `npm run migrate -w database`: `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_PUBLIC_KEY_FILE`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD_FILE` (migrate user).
+- `npm test -w database`: `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_PUBLIC_KEY_FILE`, `MYSQL_USER`, `MYSQL_PASSWORD_FILE` (root). Each test file creates and drops its own `mono_test_<pid>` schema.

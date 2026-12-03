@@ -1,0 +1,2 @@
+CREATE TABLE first (n INT);
+INSERT INTO first VALUES (1);

@@ -1,5 +1,13 @@
 {
   "name": "database",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "migrate": "node --import tsx src/run-migrate.ts",
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "mysql2": "^3.26.1"
+  }
 }
