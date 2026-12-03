@@ -39,7 +39,6 @@ a {
 	color: var(--accent);
 }
 
-.button,
 button {
 	display: inline-block;
 	margin: 0.25rem 0.5rem 0.25rem 0;
@@ -54,10 +53,33 @@ button {
 	cursor: pointer;
 }
 
-.button {
-	display: block;
+.provider {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.75rem;
 	margin: 0.5rem 0;
-	text-align: center;
+	padding: 0.625rem 1rem;
+	border-radius: 0.5rem;
+	font-weight: 500;
+	text-decoration: none;
+}
+
+.provider svg {
+	width: 1.25rem;
+	height: 1.25rem;
+}
+
+.google {
+	border: 1px solid #747775;
+	background: #fff;
+	color: #1f1f1f;
+}
+
+.github {
+	border: 1px solid #24292f;
+	background: #24292f;
+	color: #fff;
 }
 
 button.danger {
