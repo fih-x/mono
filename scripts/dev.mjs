@@ -2,6 +2,7 @@
 // rebuilds front and landing on change, with prefixed logs. Settings come from .env (see .env.example); every secret is a file in KEYS_DIR.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, watch, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 
 if (!existsSync('.env')) {
@@ -19,6 +20,19 @@ if (MISSING.length > 0) {
 }
 
 const PORT = required('PORT');
+// back on PORT, api on PORT + 1, database on PORT + 2: another checkout picks another PORT. A taken port stops here, so a
+// second `pnpm run dev` can never end up talking to the first one's services.
+const [API_PORT, DATABASE_PORT] = [Number(PORT) + 1, Number(PORT) + 2];
+const free = (port) => new Promise((done) => {
+	const server = createServer().once('error', () => done(false));
+	server.listen(port, () => server.close(() => done(true)));
+});
+for (const port of [Number(PORT), API_PORT, DATABASE_PORT]) {
+	if (!(await free(port))) {
+		console.error(`Port ${port} is taken (another pnpm run dev?): pick another PORT in .env`);
+		process.exit(1);
+	}
+}
 const COLORS = [36, 35, 33, 32, 34];
 const key = (name) => `${KEYS}/${name}.txt`;
 const MYSQL = { MYSQL_HOST: '127.0.0.1', MYSQL_PORT: required('MYSQL_PORT'), MYSQL_DATABASE: 'mono', MYSQL_PUBLIC_KEY_FILE: resolve('.dev/mysql-public-key.pem') };
@@ -37,13 +51,13 @@ pnpm('landing', 'build');
 
 const log = (name, index) => (chunk) => String(chunk).trimEnd().split('\n').forEach((line) => console.log(`\x1b[${COLORS[index]}m[${name}]\x1b[0m ${line}`));
 const SERVICES = {
-	database: ['database/src/main.ts', { ...MYSQL, MYSQL_USER: 'mono_app', MYSQL_PASSWORD_FILE: key('mysql-app-password'), DATABASE_LISTEN_HOST: '127.0.0.1', DATABASE_LISTEN_PORT: '3101', DATABASE_TOKEN_FILE: key('database-token') }],
+	database: ['database/src/main.ts', { ...MYSQL, MYSQL_USER: 'mono_app', MYSQL_PASSWORD_FILE: key('mysql-app-password'), DATABASE_LISTEN_HOST: '127.0.0.1', DATABASE_LISTEN_PORT: String(DATABASE_PORT), DATABASE_TOKEN_FILE: key('database-token') }],
 	api: ['api/src/server.ts', {
-		API_HOST: '127.0.0.1', API_PORT: '3100', PUBLIC_ORIGIN: `http://localhost:${PORT}`, DATABASE_URL: 'http://127.0.0.1:3101', DATABASE_TOKEN_FILE: key('database-token'),
+		API_HOST: '127.0.0.1', API_PORT: String(API_PORT), PUBLIC_ORIGIN: `http://localhost:${PORT}`, DATABASE_URL: `http://127.0.0.1:${DATABASE_PORT}`, DATABASE_TOKEN_FILE: key('database-token'),
 		GOOGLE_CLIENT_ID_FILE: key('google-client-id'), GOOGLE_CLIENT_SECRET_FILE: key('google-client-secret'),
 		CREEM_API_BASE: 'https://test-api.creem.io', CREEM_API_KEY_FILE: key('creem-test-api-key'), CREEM_WEBHOOK_SECRET_FILE: key('creem-test-webhook-secret'), ANTHROPIC_API_KEY_FILE: key('anthropic-api-key'), KEENABLE_API_KEY_FILE: key('keenable-api-key'), ANTHROPIC_MODEL: required('ANTHROPIC_MODEL'),
 	}],
-	back: ['back/src/main.ts', { PORT, API_URL: 'http://127.0.0.1:3100' }],
+	back: ['back/src/main.ts', { PORT, API_URL: `http://127.0.0.1:${API_PORT}` }],
 };
 const CHILDREN = Object.entries(SERVICES).map(([name, [entry, env]], index) => {
 	const child = spawn(process.execPath, ['--import', 'tsx', '--watch', entry], { env: { ...process.env, ...env } });
