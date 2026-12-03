@@ -20,6 +20,15 @@ test('Keenable search sends the key and query and returns the results; a refusal
 	assert.deepEqual(await createKeenable('k').search('q', 5), { ok: false, status: 401 });
 });
 
+test('Keenable fetch sends the urls with the extraction prompt and returns the pages; a refusal returns its status', async () => {
+	const sent = fakeFetch({ results: [{ url: 'https://a.test/', title: 't', content: 'facts' }] });
+	assert.deepEqual(await createKeenable('k').fetch(['https://a.test'], 'extract'), { ok: true, value: [{ url: 'https://a.test/', title: 't', content: 'facts' }] });
+	assert.equal(sent[0]?.url, 'https://api.keenable.ai/v1/fetch');
+	assert.deepEqual(JSON.parse(String(sent[0]?.init.body)), { urls: ['https://a.test'], content: { prompt: 'extract' } });
+	fakeFetch({ error: 'no' }, 502);
+	assert.deepEqual(await createKeenable('k').fetch(['https://a.test'], 'extract'), { ok: false, status: 502 });
+});
+
 test('the Anthropic client sends model, system, prompt and token cap, and returns the text or the refusal status', async () => {
 	const sent = fakeFetch({ content: [{ type: 'text', text: '2, 1' }] });
 	assert.deepEqual(await createAnthropic('a', 'haiku-test')({ system: 'rule', prompt: 'p', maxTokens: 9 }), { ok: true, value: '2, 1' });
