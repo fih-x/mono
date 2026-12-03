@@ -43,3 +43,10 @@ test('an existing identity or email is sent to sign-in without a session', async
 	assert.equal(statements.length, 2);
 	assert.doesNotMatch(String(callback.headers['set-cookie']), /__Host-mono_session=[^;]/);
 });
+
+test('signup start is rate-limited per client', async () => {
+	const app = buildApp(TEST_CONFIG, async () => ({ ok: true, results: [] }), { write() {} });
+	const codes = [];
+	for (let i = 0; i < 11; i++) codes.push((await app.inject({ url: '/api/auth/oauth/github/start' })).statusCode);
+	assert.deepEqual([codes[9], codes[10]], [302, 429]);
+});
