@@ -29,8 +29,9 @@ jobs:
           if echo "$changed" | grep -qE '^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.base\.json|\.github/)'; then echo "workspaces=$all" >> "$GITHUB_OUTPUT"; exit 0; fi
           picked=""
           for ws in $all; do echo "$changed" | grep -q "^$ws/" && picked="$picked $ws"; done
-          # back's tests build front and landing.
-          echo "$changed" | grep -qE '^(front|landing)/' && ! echo "$picked" | grep -q back && picked="$picked back"
+          # front bundles globe; back's tests build front and landing.
+          echo "$changed" | grep -q '^globe/' && ! echo "$picked" | grep -q front && picked="$picked front"
+          echo "$changed" | grep -qE '^(front|landing|globe)/' && ! echo "$picked" | grep -q back && picked="$picked back"
           echo "workspaces=$picked" >> "$GITHUB_OUTPUT"
       - name: MySQL 8.4 with a random root password
         if: contains(steps.pick.outputs.workspaces, 'database')
