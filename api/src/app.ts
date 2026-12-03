@@ -6,7 +6,10 @@ import { chatRoutes } from './chat.ts';
 import type { Config } from './config.ts';
 import { credits } from './credits/index.ts';
 import type { Db } from './db.ts';
+import { createKeenable } from './keenable.ts';
+import { createAnthropic } from './llm.ts';
 import { oauthRoutes } from './oauth.ts';
+import { searchRoutes } from './search.ts';
 import { sessionRoutes } from './session.ts';
 import { signupRoutes } from './signup.ts';
 
@@ -32,6 +35,7 @@ export function buildApp(config: Config, db: Db, logStream: { write(line: string
 	app.register(accountRoutes, { prefix: '/api/account', db });
 	app.register(apiKeyRoutes, { prefix: '/api/account/api-keys', db });
 	app.register(chatRoutes, { prefix: '/api/chat', db, apiKey: config.anthropicApiKey, keenableApiKey: config.keenableApiKey });
+	app.register(searchRoutes, { db, keenable: createKeenable(config.keenableApiKey), llm: createAnthropic(config.anthropicApiKey, config.anthropicModel) });
 	app.register(credits, { prefix: '/api/credits', db, publicOrigin: config.publicOrigin, webhookSecret: config.webhookSecret, products: config.products, apiBase: config.apiBase, apiKey: config.apiKey });
 	return app;
 }
