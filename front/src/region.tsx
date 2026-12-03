@@ -1,3 +1,4 @@
+import { Checkbox } from '@base-ui/react/checkbox';
 import { Input } from '@base-ui/react/input';
 import { useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -75,12 +76,47 @@ function RegionPage() {
 				{current < 1 ? null : (
 					<Stage number="02" title={STAGES[1]!} done={current > 1} summary={summaries[1]!}>
 						<p>{DATA.fuzzy.intro}</p>
+						<ol className="cards">
+							{DATA.fuzzy.results.map((result) => (
+								<li key={result.candidate} className="card">
+									<p className="head"><span className="label muted">{candidate(result.candidate).index}</span><span className="title">{candidate(result.candidate).name}</span><span className="badge outline">{candidate(result.candidate).score}</span></p>
+									<p className="small muted">{result.description}</p>
+									<p className="mono muted">{result.meta}</p>
+								</li>
+							))}
+						</ol>
+						<p>{DATA.fuzzy.sourcesIntro}</p>
+						<fieldset className="card apis">
+							<legend className="visually-hidden">APIs for the deep search</legend>
+							{DATA.fuzzy.sources.map((source) => (
+								<label key={source.id} className="api">
+									<Checkbox.Root className="checkbox" checked={sources.includes(source.id)} onCheckedChange={(checked) => setSources(checked ? [...sources, source.id] : sources.filter((id) => id !== source.id))}>
+										<Checkbox.Indicator className="indicator"><Icon name="check" /></Checkbox.Indicator>
+									</Checkbox.Root>
+									<span className="title">{source.name}</span>
+									<span className="small muted">{source.description}</span>
+									<span className="mono">{source.price === 0 ? 'free' : `CHF ${source.price}`}</span>
+								</label>
+							))}
+							<p className="total"><span>Total for paid APIs</span><span className="mono">CHF {total}</span></p>
+						</fieldset>
 						{thread(1)}
 					</Stage>
 				)}
 				{current < 2 ? null : (
 					<Stage number="03" title={STAGES[2]!} done={current > 2} summary={summaries[2]!}>
 						<p>{DATA.deep.intro}</p>
+						<ol className="cards">
+							{DATA.deep.findings.map((findings) => (
+								<li key={findings.candidate}>
+									<button type="button" className="card" onClick={() => open(findings.candidate)}>
+										<span className="head"><span className="label muted">{candidate(findings.candidate).index}</span><span className="title">{candidate(findings.candidate).name}</span></span>
+										<Facts facts={findings.facts} />
+										<span className={findings.meetsAll ? 'badge' : 'badge outline'}>{findings.status}</span>
+									</button>
+								</li>
+							))}
+						</ol>
 						<p>{DATA.deep.outro}</p>
 						{thread(2)}
 					</Stage>
