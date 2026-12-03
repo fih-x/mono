@@ -78,6 +78,7 @@ function ChatPage() {
 			<h1>Chat</h1>
 			<p>Balance: <span>{balance}</span> credits · <a href="/app/">Account</a></p>
 			<ol className="chat">{turns.map((turn, index) => <li key={index} className={turn.role}>{turn.role === 'assistant' ? <Reply text={turn.content} /> : turn.content}</li>)}</ol>
+			{pending ? <p className="waiting" role="status"><span className="spinner" aria-hidden="true" /> Waiting for Claude…</p> : null}
 			{notice === undefined ? null : <p className="error">{notice}</p>}
 			<form onSubmit={send}>
 				<label>Message <input name="message" maxLength={8000} required value={draft} onChange={(event) => setDraft(event.target.value)} /></label>
