@@ -17,7 +17,8 @@ export function createAnthropic(apiKey: string, model: string): Llm {
 		const response = await fetch(MESSAGES, {
 			method: 'POST',
 			headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-			body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: prompt }] }),
+			// Thinking off: models that think by default spend a small max_tokens on a thinking block and answer no text at all.
+			body: JSON.stringify({ model, max_tokens: maxTokens, thinking: { type: 'disabled' }, system, messages: [{ role: 'user', content: prompt }] }),
 			signal: AbortSignal.timeout(TIMEOUT_MS),
 		});
 		if (!response.ok) return { ok: false, status: response.status };
