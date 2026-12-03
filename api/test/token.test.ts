@@ -20,7 +20,7 @@ function codeDb(code: { live: boolean; used: boolean } | undefined) {
 		statements.push(...batch);
 		const results = batch.map(({ sql, params }) => {
 			if (sql.startsWith('DELETE FROM access_tokens') && sql.includes('used_at IS NOT NULL') && code?.used === true) return { affectedRows: tokens.size, clear: true };
-			if (sql.startsWith('INSERT INTO access_tokens') && sql.includes('used_at IS NULL AND expires_at > NOW() AND code_challenge = ?') && code?.live === true && !code.used && params[2] === CHALLENGE) return { affectedRows: tokens.add(params[0]).size };
+			if (sql.startsWith('INSERT INTO access_tokens') && sql.includes('used_at IS NULL AND expires_at > NOW() AND code_challenge = ? AND redirect_uri = ?') && code?.live === true && !code.used && params[2] === CHALLENGE && params[3] === CALLBACK) return { affectedRows: tokens.add(params[0]).size };
 			if (sql.startsWith('UPDATE oauth_codes') && code !== undefined && !code.used) return { affectedRows: Number((code.used = true)) };
 			return { affectedRows: 0 };
 		});
@@ -39,8 +39,8 @@ test('a matching verifier redeems the code for a bearer token stored only as its
 	assert.equal(response.headers['cache-control'], 'no-store');
 	assert.deepEqual({ ...body, access_token: undefined }, { access_token: undefined, token_type: 'Bearer', expires_in: 3600 });
 	assert.deepEqual([...tokens], [hashToken(body.access_token)]);
-	assert.deepEqual(statements[2]?.params, [hashToken(body.access_token), hashToken(CODE), CHALLENGE]);
-	assert.match(String(statements[2]?.sql), /used_at IS NULL AND expires_at > NOW\(\) AND code_challenge = \?$/);
+	assert.deepEqual(statements[2]?.params, [hashToken(body.access_token), hashToken(CODE), CHALLENGE, CALLBACK]);
+	assert.match(String(statements[2]?.sql), /used_at IS NULL AND expires_at > NOW\(\) AND code_challenge = \? AND redirect_uri = \?$/);
 });
 
 test('a wrong verifier, client or redirect_uri, or an unknown or expired code issues nothing', async () => {
@@ -48,6 +48,7 @@ test('a wrong verifier, client or redirect_uri, or an unknown or expired code is
 		[{ live: true, used: false }, { code_verifier: 'w'.repeat(43) }],
 		[{ live: true, used: false }, { client_id: 'evil' }],
 		[{ live: true, used: false }, { redirect_uri: 'https://evil.test/app/callback' }],
+		[{ live: true, used: false }, { redirect_uri: `${TEST_CONFIG.publicOrigin}/app/globe` }],
 		[undefined, {}],
 		[{ live: false, used: false }, {}],
 	] as const;
