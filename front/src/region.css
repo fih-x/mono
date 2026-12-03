@@ -362,6 +362,88 @@ main {
 	opacity: 0.5;
 }
 
+/* Right: the stages, in a rail of their own. */
+.rail {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+}
+
+.stepper {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 28px;
+	padding: 8px 4px;
+}
+
+/* 28px apart: 8px, a 12px line, 8px. */
+.stepper li {
+	position: relative;
+}
+
+.stepper button {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	width: 24px;
+	height: 24px;
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	background: var(--card);
+	font: 500 11px/16px var(--mono);
+	color: var(--muted-foreground);
+	cursor: pointer;
+}
+
+.stepper li + li::before {
+	position: absolute;
+	top: -20px;
+	left: 50%;
+	width: 1px;
+	height: 12px;
+	background: var(--border);
+	content: '';
+}
+
+.stepper .done {
+	border-color: var(--secondary);
+	background: var(--secondary);
+	color: var(--foreground);
+}
+
+.stepper [aria-current] {
+	border-color: var(--foreground);
+	background: var(--foreground);
+	color: var(--primary-foreground);
+}
+
+:focus-visible,
+.icon-button:focus-within {
+	outline: 2px solid var(--foreground);
+	outline-offset: 2px;
+}
+
+.icon-button:has(input:not(:focus-visible)):focus-within {
+	outline: 0;
+}
+
+/* Every control darkens on hover; last in the file so it wins over each control's own background. */
+.ghost:not(:disabled):hover,
+.outline:not(:disabled):hover,
+.secondary:not(:disabled):hover,
+.segmented button:not([data-pressed]):hover,
+.stepper button:not([aria-current]):hover,
+.candidates button:hover,
+button.card:hover,
+.api:hover {
+	background: var(--hover);
+}
+
+.primary:not(:disabled):hover {
+	background: #333331;
+}
+
 @media (max-width: 60rem) {
 	body {
 		grid-template-columns: 1fr;
@@ -506,32 +588,4 @@ main {
 	min-height: 53px;
 	margin-top: 0.6rem;
 	background: #d9d9d9;
-}
-
-.stepper {
-	position: fixed;
-	top: 34vh;
-	right: 11px;
-	display: flex;
-	flex-direction: column;
-	justify-content: space-evenly;
-	width: 37px;
-	height: 210px;
-	background: #d9d9d9;
-	text-align: center;
-}
-
-.stepper a {
-	color: #000;
-	text-decoration: none;
-}
-
-.stepper [aria-current] {
-	font-weight: 700;
-}
-
-:focus-visible,
-.add:focus-within {
-	outline: 2px solid #22232b;
-	outline-offset: 2px;
 }
