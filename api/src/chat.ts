@@ -14,8 +14,14 @@ const INPUT_CREDITS_PER_MTOK = 10;
 const OUTPUT_CREDITS_PER_MTOK = 50;
 // Keenable bills $0.004 per search and per fetched page.
 const KEENABLE_CREDITS_PER_UNIT = 0.4;
-// Reserved before each reply, enough for a full history, MAX_TOKENS of output and a few Keenable calls; the unused part is refunded.
-const HOLD_CREDITS = 20;
+// A reply that goes past either bound is stopped.
+const MAX_TOOL_CALLS = 10;
+const MAX_KEENABLE_UNITS = 20;
+// Claude Haiku 5.5's input window: no round of a reply can send more.
+const CONTEXT_TOKENS = 200000;
+// Reserved before each reply: the most a reply within the bounds above can cost, every tool round resending a full window.
+// The unused part is refunded.
+const HOLD_CREDITS = Math.ceil(((MAX_TOOL_CALLS + 1) * CONTEXT_TOKENS * INPUT_CREDITS_PER_MTOK + MAX_TOKENS * OUTPUT_CREDITS_PER_MTOK) / 1e6 + MAX_KEENABLE_UNITS * KEENABLE_CREDITS_PER_UNIT);
 const RATE_LIMIT = { max: 20, timeWindow: '1 minute' };
 // Anthropic connects to Keenable's MCP server itself; only search and fetch are enabled, not the account's billing.
 const KEENABLE = { type: 'url', url: 'https://api.keenable.ai/mcp', name: 'keenable' } as const;
@@ -51,9 +57,15 @@ export async function chatRoutes(app: FastifyInstance, { db, apiKey, keenableApi
 		const { accountId } = request;
 		const { message } = request.body;
 		const messages = (await history(accountId)).map((row) => ({ role: row.role as 'user' | 'assistant', content: String(row.content) }));
-		const hold = await db([{ sql: 'UPDATE credit_balances SET balance = balance - ? WHERE account_id = ? AND balance >= ?', params: [HOLD_CREDITS, accountId, HOLD_CREDITS] }]);
-		if (!hold.ok) throw new Error(`credit hold rejected: ${hold.code}`);
-		if (hold.results[0]?.affectedRows !== 1) return reply.code(402).send({ error: 'insufficient_credits' });
+		// The hold is booked in the ledger like a charge, so ledger and balance agree even if the reply never settles.
+		// CHECK (balance >= 0) rejects a hold the balance cannot cover.
+		const ref = randomUUID();
+		const hold = await db([
+			{ sql: 'UPDATE credit_balances SET balance = balance - ? WHERE account_id = ?', params: [HOLD_CREDITS, accountId] },
+			{ sql: "INSERT INTO credit_ledger (account_id, delta, kind, ref) SELECT account_id, ?, 'chat', ? FROM credit_balances WHERE account_id = ?", params: [-HOLD_CREDITS, ref, accountId] },
+		]);
+		if (!hold.ok && hold.code !== 'ER_CHECK_CONSTRAINT_VIOLATED') throw new Error(`credit hold rejected: ${hold.code}`);
+		if (!hold.ok || hold.results[0]?.affectedRows !== 1) return reply.code(402).send({ error: 'insufficient_credits' });
 
 		reply.hijack();
 		reply.raw.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
@@ -74,22 +86,42 @@ export async function chatRoutes(app: FastifyInstance, { db, apiKey, keenableApi
 		});
 		// Text blocks around tool calls, such as the acknowledgement and the answer after the searches, are separate paragraphs.
 		let textBlocks = 0;
+		// Claude bills from its first event on, so a reply it started is never free.
+		let started = false;
 		stream.on('streamEvent', (event) => {
+			started = true;
 			if (event.type === 'content_block_start' && event.content_block.type === 'text' && textBlocks++ > 0) reply.raw.write(`data: ${JSON.stringify('\n\n')}\n\n`);
 		});
-		reply.raw.on('close', () => stream.abort());
+		// Keenable calls are counted as they happen; past MAX_TOOL_CALLS or MAX_KEENABLE_UNITS the reply is stopped.
+		let toolCalls = 0;
+		let keenableUnits = 0;
+		let stopped = false;
+		const stop = () => {
+			stopped = true;
+			stream.abort();
+		};
+		stream.on('contentBlock', (block) => {
+			if (block.type !== 'mcp_tool_use') return;
+			toolCalls++;
+			keenableUnits += block.name === 'fetch_page_content' ? ((block.input as { urls?: unknown[] }).urls?.length ?? 1) : 1;
+			if (toolCalls > MAX_TOOL_CALLS || keenableUnits > MAX_KEENABLE_UNITS) stop();
+		});
+		reply.raw.on('close', () => stream.ended || stop());
 		// Logs the error class only: API errors can quote the request.
 		const final = await stream.finalMessage().catch((error: Error) => (request.log.error({ type: error.name }, 'chat reply failed'), null));
 		reply.raw.end(`event: done\ndata: ${JSON.stringify(final?.stop_reason ?? 'error')}\n\n`);
 
-		// A failed reply is free unless text already reached the caller; then the hold pays for it.
+		// Without usage the token cost is unknown: a reply that was stopped after Claude started, or that already streamed text,
+		// pays the hold (or its Keenable calls, if more); one Claude refused outright is free.
 		const usage = final?.usage;
-		const keenableUnits = final?.content.reduce((units, block) => units + (block.type !== 'mcp_tool_use' ? 0 : block.name === 'fetch_page_content' ? ((block.input as { urls?: unknown[] }).urls?.length ?? 1) : 1), 0) ?? 0;
-		const cost = usage === undefined ? (streamed ? HOLD_CREDITS : 0) : Math.min(HOLD_CREDITS, Math.ceil((usage.input_tokens * INPUT_CREDITS_PER_MTOK + usage.output_tokens * OUTPUT_CREDITS_PER_MTOK) / 1e6 + keenableUnits * KEENABLE_CREDITS_PER_UNIT));
+		const used = Math.ceil(keenableUnits * KEENABLE_CREDITS_PER_UNIT + (usage === undefined ? 0 : (usage.input_tokens * INPUT_CREDITS_PER_MTOK + usage.output_tokens * OUTPUT_CREDITS_PER_MTOK) / 1e6));
+		const cost = usage !== undefined ? used : (stopped && started) || streamed ? Math.max(HOLD_CREDITS, used) : 0;
+		if (cost > HOLD_CREDITS) request.log.warn({ cost, hold: HOLD_CREDITS }, 'chat reply cost more than its hold');
 		const text = final?.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n\n') ?? '';
+		// Refunds the unused hold or charges past it, as far as the balance reaches; both statements see the same locked balance.
 		const settle = [
-			{ sql: 'UPDATE credit_balances SET balance = balance + ? WHERE account_id = ?', params: [HOLD_CREDITS - cost, accountId] },
-			{ sql: "INSERT INTO credit_ledger (account_id, delta, kind, ref) VALUES (?, ?, 'chat', ?)", params: [accountId, -cost, randomUUID()] },
+			{ sql: "INSERT INTO credit_ledger (account_id, delta, kind, ref) SELECT account_id, ? - LEAST(?, balance + ?), 'chat', ? FROM credit_balances WHERE account_id = ? FOR UPDATE", params: [HOLD_CREDITS, cost, HOLD_CREDITS, `${ref}:settle`, accountId] },
+			{ sql: 'UPDATE credit_balances SET balance = balance + ? - LEAST(?, balance + ?) WHERE account_id = ?', params: [HOLD_CREDITS, cost, HOLD_CREDITS, accountId] },
 		];
 		// Turns are stored in pairs so the history always alternates, starting with the user.
 		if (text !== '') settle.push({ sql: "INSERT INTO chat_messages (account_id, role, content) VALUES (?, 'user', ?), (?, 'assistant', ?)", params: [accountId, message, accountId, text] });

@@ -2,7 +2,7 @@ import { api } from './api.ts';
 
 // A Map, not an object literal, so an unexpected stop reason cannot match an inherited key.
 export const NOTICES = new Map([
-	['insufficient_credits', 'Not enough credits: each reply holds 20 until it is charged.'],
+	['insufficient_credits', 'Not enough credits: each reply holds 37 until it is charged.'],
 	['max_tokens', 'The reply was cut off at its length limit.'],
 	['refusal', 'Claude declined to answer.'],
 	['error', 'The reply failed.'],
