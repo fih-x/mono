@@ -1,7 +1,7 @@
 # The whole stack: `docker compose up --build`, then http://localhost:$PORT. Only back is published; mysql and database sit on
 # an internal network without internet access, and api also joins the default network to reach Google, GitHub and Creem.
+# Each container gets only the key files it needs, as compose secrets under /run/secrets.
 # For `npm run dev`, start only MySQL with its port: `docker compose -f docker-compose.yml -f compose.dev.yml up -d mysql`.
-x-keys: &keys ${KEYS_DIR:?set KEYS_DIR in .env}:/keys:ro
 x-mysql: &mysql
   MYSQL_HOST: mysql
   MYSQL_PORT: '3306'
@@ -25,12 +25,13 @@ services:
 
   migrate:
     build: { context: ., dockerfile: database/Dockerfile }
-    command: ['sh', '-c', 'MYSQL_USER=root MYSQL_PASSWORD_FILE=/keys/mysql-root-password.txt node database/src/run-provision.ts && MYSQL_USER=mono_migrate MYSQL_PASSWORD_FILE=/keys/mysql-migrate-password.txt node database/src/run-migrate.ts']
+    command: ['sh', '-c', 'MYSQL_USER=root MYSQL_PASSWORD_FILE=/run/secrets/mysql-root-password node database/src/run-provision.ts && MYSQL_USER=mono_migrate MYSQL_PASSWORD_FILE=/run/secrets/mysql-migrate-password node database/src/run-migrate.ts']
     environment:
       <<: *mysql
-      MYSQL_MIGRATE_PASSWORD_FILE: /keys/mysql-migrate-password.txt
-      MYSQL_APP_PASSWORD_FILE: /keys/mysql-app-password.txt
-    volumes: [*keys, 'mysql:/mysql:ro']
+      MYSQL_MIGRATE_PASSWORD_FILE: /run/secrets/mysql-migrate-password
+      MYSQL_APP_PASSWORD_FILE: /run/secrets/mysql-app-password
+    secrets: [mysql-root-password, mysql-migrate-password, mysql-app-password]
+    volumes: ['mysql:/mysql:ro']
     networks: [internal]
     depends_on:
       mysql: { condition: service_healthy }
@@ -40,11 +41,12 @@ services:
     environment:
       <<: *mysql
       MYSQL_USER: mono_app
-      MYSQL_PASSWORD_FILE: /keys/mysql-app-password.txt
+      MYSQL_PASSWORD_FILE: /run/secrets/mysql-app-password
       DATABASE_LISTEN_HOST: 172.30.0.10
       DATABASE_LISTEN_PORT: '3101'
-      DATABASE_TOKEN_FILE: /keys/database-token.txt
-    volumes: [*keys, 'mysql:/mysql:ro']
+      DATABASE_TOKEN_FILE: /run/secrets/database-token
+    secrets: [mysql-app-password, database-token]
+    volumes: ['mysql:/mysql:ro']
     networks:
       internal: { ipv4_address: 172.30.0.10 }
     depends_on:
@@ -58,16 +60,16 @@ services:
       PUBLIC_ORIGIN: http://localhost:${PORT:?set PORT in .env}
       PRODUCT_NAME: ${PRODUCT_NAME:?set PRODUCT_NAME in .env}
       DATABASE_URL: http://172.30.0.10:3101
-      DATABASE_TOKEN_FILE: /keys/database-token.txt
-      GOOGLE_CLIENT_ID_FILE: /keys/google-client-id.txt
-      GOOGLE_CLIENT_SECRET_FILE: /keys/google-client-secret.txt
-      GITHUB_CLIENT_ID_FILE: /keys/github-client-id.txt
-      GITHUB_CLIENT_SECRET_FILE: /keys/github-client-secret.txt
+      DATABASE_TOKEN_FILE: /run/secrets/database-token
+      GOOGLE_CLIENT_ID_FILE: /run/secrets/google-client-id
+      GOOGLE_CLIENT_SECRET_FILE: /run/secrets/google-client-secret
+      GITHUB_CLIENT_ID_FILE: /run/secrets/github-client-id
+      GITHUB_CLIENT_SECRET_FILE: /run/secrets/github-client-secret
       CREEM_PRODUCTS: ${CREEM_PRODUCTS:?set CREEM_PRODUCTS in .env}
       CREEM_API_BASE: https://test-api.creem.io
-      CREEM_API_KEY_FILE: /keys/creem-test-api-key.txt
-      CREEM_WEBHOOK_SECRET_FILE: /keys/creem-test-webhook-secret.txt
-    volumes: [*keys]
+      CREEM_API_KEY_FILE: /run/secrets/creem-test-api-key
+      CREEM_WEBHOOK_SECRET_FILE: /run/secrets/creem-test-webhook-secret
+    secrets: [database-token, google-client-id, google-client-secret, github-client-id, github-client-secret, creem-test-api-key, creem-test-webhook-secret]
     networks: [internal, default]
     depends_on: [database]
 
@@ -84,7 +86,25 @@ services:
 
 secrets:
   mysql-root-password:
-    file: ${KEYS_DIR}/mysql-root-password.txt
+    file: ${KEYS_DIR:?set KEYS_DIR in .env}/mysql-root-password.txt
+  mysql-migrate-password:
+    file: ${KEYS_DIR:?set KEYS_DIR in .env}/mysql-migrate-password.txt
+  mysql-app-password:
+    file: ${KEYS_DIR:?set KEYS_DIR in .env}/mysql-app-password.txt
+  database-token:
+    file: ${KEYS_DIR:?set KEYS_DIR in .env}/database-token.txt
+  google-client-id:
+    file: ${KEYS_DIR:?set KEYS_DIR in .env}/google-client-id.txt
+  google-client-secret:
+    file: ${KEYS_DIR:?set KEYS_DIR in .env}/google-client-secret.txt
+  github-client-id:
+    file: ${KEYS_DIR:?set KEYS_DIR in .env}/github-client-id.txt
+  github-client-secret:
+    file: ${KEYS_DIR:?set KEYS_DIR in .env}/github-client-secret.txt
+  creem-test-api-key:
+    file: ${KEYS_DIR:?set KEYS_DIR in .env}/creem-test-api-key.txt
+  creem-test-webhook-secret:
+    file: ${KEYS_DIR:?set KEYS_DIR in .env}/creem-test-webhook-secret.txt
 
 networks:
   internal:
