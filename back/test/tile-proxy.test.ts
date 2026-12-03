@@ -2,6 +2,7 @@ import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { createBack } from '../src/server.ts';
 import { createTileProxy } from '../src/tile-proxy.ts';
 
 const layer = (name: string) => [0x1a, name.length + 4, 0x0a, name.length, ...Buffer.from(name), 0x28, 1];
@@ -67,4 +68,20 @@ test('each client gets 1500 upstream fetches a minute, then 429; cache hits, oth
 	assert.equal((await request('/globe/tiles/11/1601/0.pbf')).status, 200);
 	mock.timers.reset();
 	server.close();
+});
+
+test('an unreachable or hanging upstream fails only that tile request with 502; back stays up and the next request is served', async () => {
+	const fails = mock.method(globalThis, 'fetch', async () => Promise.reject(new TypeError('fetch failed')));
+	const back = createBack('Test Name', new URL('http://127.0.0.1:1'), createTileProxy(1 << 20, 50)).listen(0, '127.0.0.1').unref();
+	await new Promise((done) => back.once('listening', done));
+	const url = `http://127.0.0.1:${(back.address() as AddressInfo).port}/globe/tiles/0/0/0.pbf`;
+	assert.equal((await clientFetch(url)).status, 502);
+	fails.mock.restore();
+	// Hangs until the timeout aborts it.
+	const hangs = mock.method(globalThis, 'fetch', (_url: string, init: RequestInit) => new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason))));
+	assert.equal((await clientFetch(url)).status, 502);
+	hangs.mock.restore();
+	upstream(() => 200);
+	assert.equal((await clientFetch(url)).status, 200);
+	back.close();
 });

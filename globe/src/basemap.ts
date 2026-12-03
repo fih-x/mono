@@ -4,8 +4,8 @@ import { COPY_DST, DEPTH_FORMAT, FRAME_WGSL, UNIFORM, VERTEX, type Frame, type G
 import { STYLES, styleOf } from './style.ts';
 import { drawable, stream, streamed, TileCache } from './tiles.ts';
 
-// OpenStreetMap vector tiles (OpenMapTiles schema) from OpenFreeMap; its TileJSON names the current planet build.
-const TILEJSON = 'https://tiles.openfreemap.org/planet';
+// OpenStreetMap vector tiles (OpenMapTiles schema) from OpenFreeMap, through back's tile proxy, which names the tile URLs.
+const TILEJSON = '/globe/tiles.json';
 // A tile whose fetch failed waits this long before it is asked for again; a tile that merely left the view does not wait.
 const RETRY_MS = 10_000;
 

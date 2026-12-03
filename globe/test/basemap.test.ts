@@ -6,7 +6,7 @@ import { stream } from '../src/tiles.ts';
 test('a tile that leaves and comes back while loading is fetched, uploaded and cached once', async () => {
 	const tiles: ((response: Response) => void)[] = [];
 	Object.assign(globalThis, {
-		fetch: (url: string, init?: { signal: AbortSignal }) => url.endsWith('/planet') ? Promise.resolve(Response.json({ tiles: ['https://t/{z}/{x}/{y}'] }))
+		fetch: (url: string, init?: { signal: AbortSignal }) => url.endsWith('/tiles.json') ? Promise.resolve(Response.json({ tiles: ['https://t/{z}/{x}/{y}'] }))
 			: new Promise((done, fail) => (init!.signal.aborted ? fail(new Error('aborted')) : (tiles.push(done), init!.signal.addEventListener('abort', () => fail(new Error('aborted')))))),
 	});
 	let buffers = 0;
@@ -36,7 +36,7 @@ test('a tile that leaves and comes back while loading is fetched, uploaded and c
 
 test('a failed tile waits 10 s before it is fetched again', async () => {
 	let [fetches, clock] = [0, 0];
-	Object.assign(globalThis, { fetch: async (url: string) => (url.endsWith('/planet') ? Response.json({ tiles: ['https://t/{z}/{x}/{y}'] }) : (fetches++, new Response(null, { status: 503 }))) });
+	Object.assign(globalThis, { fetch: async (url: string) => (url.endsWith('/tiles.json') ? Response.json({ tiles: ['https://t/{z}/{x}/{y}'] }) : (fetches++, new Response(null, { status: 503 }))) });
 	const realNow = Date.now;
 	Date.now = () => clock;
 	const layer = new BaseMapLayer();
@@ -80,7 +80,7 @@ test('zooming in keeps loading the whole-world tile and the ancestors of the vis
 
 test('the whole-world tile is fetched at high priority and every other tile at low priority', async () => {
 	const priorities = new Map<string, string>();
-	Object.assign(globalThis, { fetch: (url: string, init?: RequestInit) => (url.endsWith('/planet') ? Promise.resolve(Response.json({ tiles: ['{z}/{x}/{y}'] })) : (priorities.set(url, init!.priority!), new Promise(() => {}))) });
+	Object.assign(globalThis, { fetch: (url: string, init?: RequestInit) => (url.endsWith('/tiles.json') ? Promise.resolve(Response.json({ tiles: ['{z}/{x}/{y}'] })) : (priorities.set(url, init!.priority!), new Promise(() => {}))) });
 	const layer = new BaseMapLayer();
 	stream(new Set(['0/0/0', '3/4/2']), layer.cache, layer.pending, (key, signal) => layer.load(key, signal));
 	await new Promise((done) => setTimeout(done, 5));

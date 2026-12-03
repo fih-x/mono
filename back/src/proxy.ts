@@ -17,7 +17,7 @@ export function trustedProxies(cidrs: string): BlockList {
 }
 
 // The client address api sees: what a trusted proxy last appended to X-Forwarded-For, otherwise the peer itself.
-function clientAddress(req: IncomingMessage, trusted: BlockList): string | undefined {
+export function clientAddress(req: IncomingMessage, trusted: BlockList): string | undefined {
 	const peer = req.socket.remoteAddress;
 	const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim();
 	const fromProxy = peer !== undefined && isIP(forwarded) !== 0 && trusted.check(peer, isIP(peer) === 6 ? 'ipv6' : 'ipv4');
