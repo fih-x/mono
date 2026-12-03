@@ -58,7 +58,7 @@ const SERVICES = {
 		CREEM_API_BASE: 'https://test-api.creem.io', CREEM_API_KEY_FILE: key('creem-test-api-key'), CREEM_WEBHOOK_SECRET_FILE: key('creem-test-webhook-secret'),
 		KEENABLE_API_KEY_FILE: key('keenable-api-key'), ANTHROPIC_API_KEY_FILE: key('anthropic-api-key'), ANTHROPIC_MODEL: required('ANTHROPIC_MODEL'),
 	}],
-	back: ['back/src/main.ts', { PORT, API_URL: `http://127.0.0.1:${API_PORT}` }],
+	back: ['back/src/main.ts', { PORT, API_URL: `http://127.0.0.1:${API_PORT}`, TRUST_PROXY: '' }],
 };
 const CHILDREN = Object.entries(SERVICES).map(([name, [entry, env]], index) => {
 	const child = spawn(process.execPath, ['--import', 'tsx', '--watch', entry], { env: { ...process.env, ...env } });
