@@ -1,7 +1,7 @@
 # The whole stack: `docker compose up --build`, then http://localhost:$PORT. Only back is published; mysql and database sit on
 # an internal network without internet access, and api also joins the default network to reach Google, Creem, Keenable and Anthropic.
 # Each container gets only the key files it needs, as compose secrets under /run/secrets.
-# `pnpm run dev` starts only MySQL, with its port published by compose.dev.yml.
+# `pnpm run dev` starts only MySQL, from compose.dev.yml (same `mysql` volume).
 x-mysql: &mysql
   MYSQL_HOST: mysql
   MYSQL_PORT: '3306'
