@@ -1,6 +1,7 @@
 export type Param = string | number | boolean | null;
 export type Statement = { sql: string; params: Param[] };
-export type Row = Record<string, Param>;
+// Values are column values; JSON columns arrive parsed (reports.sources is an array of URLs).
+export type Row = Record<string, Param | Param[]>;
 // rows for SELECT; affectedRows and insertId for writes.
 export type Result = { rows?: Row[]; affectedRows?: number; insertId?: string };
 // A rejected statement (422: duplicate key, constraint) is a value; anything else throws.
