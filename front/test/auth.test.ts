@@ -5,14 +5,14 @@ import { authorize, challengeFor, exchange } from '../src/auth.ts';
 const STORE = new Map<string, string>();
 const LOCAL = new Map<string, string>();
 const REQUESTS: { url: string; body: URLSearchParams }[] = [];
-const PAGE = { origin: 'http://localhost:8020', search: '', assigned: '', replaced: '' };
+const PAGE = { origin: 'http://localhost:8020', search: '', hash: '', assigned: '', replaced: '' };
 
 beforeEach(() => {
 	STORE.clear();
 	LOCAL.clear();
 	REQUESTS.length = 0;
 	Object.assign(globalThis, {
-		location: { origin: PAGE.origin, get search() { return PAGE.search; }, assign: (url: string) => (PAGE.assigned = url) },
+		location: { origin: PAGE.origin, get search() { return PAGE.search; }, get hash() { return PAGE.hash; }, assign: (url: string) => (PAGE.assigned = url) },
 		sessionStorage: { getItem: (key: string) => STORE.get(key) ?? null, setItem: (key: string, value: string) => STORE.set(key, value), removeItem: (key: string) => STORE.delete(key) },
 		localStorage: { setItem: (key: string, value: string) => LOCAL.set(key, value) },
 		history: { replaceState: (_state: unknown, _title: string, url: string) => (PAGE.replaced = url) },
@@ -51,4 +51,13 @@ test('callback puts the page authorize started from in the address bar, /app/ by
 	PAGE.search = `?code=c&state=${new URL(PAGE.assigned, PAGE.origin).searchParams.get('state')}`;
 	await exchange();
 	assert.equal(PAGE.replaced, '/app/');
+});
+
+test('the view hash survives the authorize round trip', async () => {
+	PAGE.hash = '#search';
+	await authorize();
+	PAGE.hash = '';
+	PAGE.search = `?code=c&state=${new URL(PAGE.assigned, PAGE.origin).searchParams.get('state')}`;
+	await exchange();
+	assert.equal(PAGE.replaced, '/app/#search');
 });

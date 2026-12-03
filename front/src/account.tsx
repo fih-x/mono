@@ -37,7 +37,7 @@ function Credits({ data }: { data: Promise<CreditsData> }) {
 	}
 	return (
 		<>
-			<h2>Credits</h2>
+			<h2 id="credits">Credits</h2>
 			<p>Balance: <span>{balance}</span></p>
 			<ul>{products.map((product) => <li key={product.product_id}><button type="button" disabled={pending} onClick={() => buy(product.product_id)}>Buy {product.credits} credits</button></li>)}</ul>
 			{failed ? <p className="error">Checkout could not be started. Please try again later.</p> : null}
