@@ -10,14 +10,17 @@ const ACCOUNT = { id: '7', email: EMAIL, display_name: 'Ada', created_at: '2026-
 const IDENTITY = { provider: 'github', created_at: '2026-01-01 00:00:00' };
 const PASSKEY = { credential_id: 'AbC', created_at: '2026-01-02 00:00:00', last_used_at: null };
 
+const utc = (msAgo: number) => new Date(Date.now() - msAgo).toISOString().slice(0, 19).replace('T', ' ');
+
 // Answers each statement by the table it reads or writes; logs are captured.
-function setup() {
+function setup(authTime = '2026-01-01 00:00:00', passkeysDeleted = 1) {
 	const statements: Statement[] = [];
 	const lines: string[] = [];
 	const answer = (sql: string): Result => {
-		if (sql.includes('FROM access_tokens')) return { rows: [{ account_id: '7', auth_time: '2026-01-01 00:00:00' }] };
+		if (sql.includes('FROM access_tokens')) return { rows: [{ account_id: '7', auth_time: authTime }] };
 		if (sql.includes('FROM accounts')) return { rows: [ACCOUNT] };
 		if (sql.includes('FROM identities')) return { rows: [IDENTITY] };
+		if (sql.startsWith('DELETE FROM passkeys')) return { affectedRows: passkeysDeleted };
 		if (sql.includes('FROM passkeys')) return { rows: [PASSKEY] };
 		return { affectedRows: 1 };
 	};
@@ -58,4 +61,29 @@ test('logs carry no email', async () => {
 	await app.inject({ method: 'PATCH', url: '/api/account', headers: AUTH, payload: { name: EMAIL } });
 	assert.ok(lines.length > 0);
 	assert.ok(!lines.join('\n').includes('email-sentinel'));
+});
+
+test('DELETE needs a sign-in under 10 minutes old, then deletes the account row and clears the session cookie', async () => {
+	for (const authTime of [utc(11 * 60 * 1000), 'unparsable']) {
+		const stale = setup(authTime);
+		assert.deepEqual((await stale.app.inject({ method: 'DELETE', url: '/api/account', headers: AUTH })).json(), { error: 'reauth_required' }, authTime);
+		assert.ok(!stale.statements.some((statement) => statement.sql.startsWith('DELETE')));
+	}
+	const fresh = setup(utc(60 * 1000));
+	const response = await fresh.app.inject({ method: 'DELETE', url: '/api/account', headers: AUTH });
+	assert.equal(response.statusCode, 204);
+	assert.match(String(response.headers['set-cookie']), /^__Host-mono_session=;.*Expires=Thu, 01 Jan 1970/);
+	assert.deepEqual(fresh.statements.filter((statement) => statement.sql.startsWith('DELETE')), [{ sql: 'DELETE FROM accounts WHERE id = ?', params: ['7'] }]);
+});
+
+test('a passkey is deleted only for its own account and never the last one', async () => {
+	const deletePasskey = async (id: string, deleted: number) => {
+		const { app, statements } = setup(undefined, deleted);
+		const response = await app.inject({ method: 'DELETE', url: `/api/account/passkeys/${id}`, headers: AUTH });
+		assert.deepEqual(statements.at(-1)?.params, [id, '7', '7']);
+		return response.statusCode;
+	};
+	assert.equal(await deletePasskey('AbC', 1), 204);
+	assert.equal(await deletePasskey('AbC', 0), 409);
+	assert.equal(await deletePasskey('other-account-key', 0), 404);
 });

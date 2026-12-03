@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { selectRows, type Db } from './db.ts';
 
-const SESSION_COOKIE = '__Host-mono_session';
+export const SESSION_COOKIE = '__Host-mono_session';
 const SESSION_DAYS = 7;
 export const COOKIE_OPTIONS = { path: '/', httpOnly: true, secure: true, sameSite: 'lax' } as const;
 
