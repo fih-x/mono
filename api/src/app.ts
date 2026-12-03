@@ -1,12 +1,14 @@
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import type { Config } from './config.ts';
+import type { CreditsConfig } from './credits/config.ts';
+import { credits } from './credits/index.ts';
 import type { Db } from './db.ts';
 import { sessionRoutes } from './session.ts';
 
 const BODY_LIMIT = 16 * 1024;
 
-export function buildApp(config: Config, db: Db, logStream: { write(line: string): void }) {
+export function buildApp(config: Config & CreditsConfig, db: Db, logStream: { write(line: string): void }) {
 	const app = Fastify({
 		bodyLimit: BODY_LIMIT,
 		trustProxy: '127.0.0.1',
@@ -22,5 +24,6 @@ export function buildApp(config: Config, db: Db, logStream: { write(line: string
 	app.register(cookie);
 	app.get('/api/health', async () => ({ ok: true }));
 	sessionRoutes(app, config.publicOrigin, db);
+	app.register(credits, { prefix: '/api/credits', db, webhookSecret: config.webhookSecret, products: config.products });
 	return app;
 }
