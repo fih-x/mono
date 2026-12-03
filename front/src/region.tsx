@@ -3,6 +3,7 @@ import { Input } from '@base-ui/react/input';
 import { useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { CandidateView } from './components/Candidates.tsx';
 import { Icon } from './components/Icon.tsx';
 import { Facts, Stage, Thread } from './components/Primitives.tsx';
 import { EXAMPLE, EXAMPLE_INPUT } from './example.ts';
@@ -28,6 +29,8 @@ function RegionPage() {
 	const [files, setFiles] = useState<Attachment[][]>(EXAMPLE_INPUT.files);
 	const [sources, setSources] = useState(DATA.fuzzy.sources.map((source) => source.id));
 	const [selected, setSelected] = useState<Candidate>();
+	// Passages marked in candidate reports, for the chat to send along; each stays until removed.
+	const [context, setContext] = useState<{ candidate: string; text: string }[]>([]);
 	const current = selected === undefined ? stage : 3;
 	const total = DATA.fuzzy.sources.filter((source) => sources.includes(source.id)).reduce((sum, source) => sum + source.price, 0);
 	const told = messages[0]!.length + files[0]!.length > 0;
@@ -129,6 +132,17 @@ function RegionPage() {
 			</div>
 			<footer className="footer">
 				<form className="composer" onSubmit={send}>
+					{context.length > 0 ? (
+						<ul className="context" aria-label="context for the chat">
+							{context.map((item, index) => (
+								<li key={index}>
+									<blockquote>{item.text}</blockquote>
+									<cite className="mono muted">{item.candidate}</cite>
+									<button type="button" className="icon-button ghost" aria-label="remove from context" onClick={() => setContext(context.filter((_, other) => other !== index))}><Icon name="x" /></button>
+								</li>
+							))}
+						</ul>
+					) : null}
 					<textarea name="message" aria-label="message" placeholder="Ask about the results, or add requirements…" rows={1} required />
 					<div className="actions">
 						<label className="icon-button ghost" aria-label="attach files">
@@ -152,6 +166,7 @@ function RegionPage() {
 				</ol>,
 				RAIL,
 			)}
+			{createPortal(selected === undefined ? null : <CandidateView candidate={selected} candidates={DATA.candidates} report={DATA.reports.find((report) => report.candidate === selected.id)} onSelect={setSelected} onClose={() => setSelected(undefined)} onQuote={(text) => setContext([...context, { candidate: selected.name, text }])} />, OVERLAY)}
 		</>
 	);
 }
