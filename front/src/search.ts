@@ -45,12 +45,10 @@ export interface Findings {
 	meetsAll: boolean;
 }
 
+// A site report, written as Markdown.
 export interface Report {
 	candidate: string;
-	meta: string;
-	summary: string;
-	facts: Fact[];
-	risks: string[];
+	markdown: string;
 }
 
 export interface SearchData {
