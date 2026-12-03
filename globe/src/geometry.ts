@@ -2,8 +2,9 @@ import type { Layer } from './mvt.ts';
 import { lonLatOf, tileKey, tileOf } from './tiles.ts';
 
 export type Vec3 = [number, number, number];
-// An orbit camera: it sits `altitude` earth radii above (lon, lat), looks at the earth's centre, north up.
-export type Camera = { lon: number; lat: number; altitude: number; fov: number; aspect: number };
+// An orbit camera around the surface point (lon, lat): `altitude` earth radii away from it, tilted `tilt` radians from
+// straight down and turned `heading` radians clockwise from north. Tilt and heading 0 look at the earth's centre, north up.
+export type Camera = { lon: number; lat: number; altitude: number; tilt: number; heading: number; fov: number; aspect: number };
 
 // Longitude and latitude in degrees onto the unit sphere, y towards the north pole.
 export function toSphere(lon: number, lat: number): Vec3 {
@@ -19,10 +20,15 @@ const unit = (v: Vec3): Vec3 => scale(v, 1 / Math.sqrt(dot(v, v)));
 
 // Camera position and its forward, right and up axes, in earth radii.
 export function cameraFrame(camera: Camera): [Vec3, Vec3, Vec3, Vec3] {
-	const position = scale(toSphere(camera.lon, camera.lat), 1 + camera.altitude);
-	const forward = unit(scale(position, -1));
-	const right = unit(cross([0, 1, 0], forward));
-	return [position, forward, right, cross(forward, right)];
+	const target = toSphere(camera.lon, camera.lat);
+	const east = unit(cross(target, [0, 1, 0]));
+	const north = cross(east, target);
+	const [cosH, sinH, cosT, sinT] = [Math.cos(camera.heading), Math.sin(camera.heading), Math.cos(camera.tilt), Math.sin(camera.tilt)];
+	// The horizontal direction the camera looks in, and its right.
+	const ahead = add(scale(north, cosH), scale(east, sinH));
+	const right = add(scale(east, cosH), scale(north, -sinH));
+	const forward = add(scale(target, -cosT), scale(ahead, sinT));
+	return [add(target, scale(forward, -camera.altitude)), forward, right, cross(forward, right)];
 }
 
 // The tiles at zoom z that a 17×17 grid of view rays hits on the sphere.
@@ -67,8 +73,9 @@ export function tileSegments(z: number, x: number, y: number, layers: Map<string
 // then the camera position with the occluder radius, right × tan·aspect, up × tan, and forward.
 export function frameUniforms(camera: Camera): Float32Array {
 	const [position, forward, right, up] = cameraFrame(camera);
-	const [f, near] = [1 / Math.tan(camera.fov / 2), camera.altitude / 2];
-	const far = Math.sqrt((1 + camera.altitude) ** 2 - 1) + 1;
+	// Near: half the camera's height above the surface; far: past the horizon.
+	const distance = Math.sqrt(dot(position, position));
+	const [f, near, far] = [1 / Math.tan(camera.fov / 2), (distance - 1) / 2, Math.sqrt(distance ** 2 - 1) + 1];
 	const view = [right, up, scale(forward, -1)];
 	const projection = [[f / camera.aspect, 0, 0, 0], [0, f, 0, 0], [0, 0, far / (near - far), (near * far) / (near - far)], [0, 0, -1, 0]];
 	const matrix = new Float32Array(16);

@@ -14,7 +14,7 @@ async function start(canvas: HTMLCanvasElement): Promise<boolean> {
 	const renderer = await createRenderer(canvas, GLOBE!, BACKGROUND!);
 	if (renderer === undefined) return false;
 	renderer.add(new BaseMapLayer());
-	const camera: Camera = { lon: 10, lat: 45, altitude: 2, fov: Math.PI / 4, aspect: 1 };
+	const camera: Camera = { lon: 10, lat: 45, altitude: 2, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 };
 	canvas.addEventListener('pointermove', (event) => {
 		if (event.buttons !== 1) return;
 		const degrees = (camera.altitude * 60) / canvas.clientHeight;
