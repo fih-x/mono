@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/*.tsx src/boot.ts --bundle --splitting --format=esm --minify --outdir=dist && cp src/*.html src/*.css dist/",
+    "build": "rm -rf dist && esbuild src/*.tsx src/boot.ts --bundle --splitting --format=esm --minify --outdir=dist && cp src/*.html src/*.css dist/",
     "test": "node --import tsx --test test/*.test.ts",
     "typecheck": "tsc -p ."
   },
