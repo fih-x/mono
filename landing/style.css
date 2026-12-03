@@ -84,6 +84,9 @@ h1 {
 
 /* One frame of 21 lines is visible; steps(120) moves the 120-frame stack by one frame per step (4 per second, 3° each), and each cycle restarts at frame 0. 21 lines of 35 columns fill the design's 320px globe. */
 .globe {
+	flex: 1;
+	display: flex;
+	justify-content: center;
 	height: 21em;
 	overflow: hidden;
 	font: 15.2px / 1 var(--mono);
@@ -199,6 +202,11 @@ button:focus-visible {
 	h1 {
 		font-size: 64px;
 		line-height: 64px;
+	}
+
+	.globe {
+		flex: none;
+		align-self: center;
 	}
 }
 
