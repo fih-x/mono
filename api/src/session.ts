@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { Db } from './db.ts';
+import { selectRows, type Db } from './db.ts';
 
 const SESSION_COOKIE = '__Host-mono_session';
 const SESSION_DAYS = 7;
@@ -18,6 +18,13 @@ export async function startSession(db: Db, reply: FastifyReply, accountId: strin
 	}]);
 	if (!outcome.ok) throw new Error(`session insert rejected: ${outcome.code}`);
 	reply.setCookie(SESSION_COOKIE, token, { ...COOKIE_OPTIONS, maxAge: SESSION_DAYS * 24 * 60 * 60 });
+}
+
+// The live login session of the request's cookie, if any.
+export async function readSession(db: Db, request: FastifyRequest) {
+	const token = request.cookies[SESSION_COOKIE];
+	const rows = token === undefined ? [] : await selectRows(db, 'SELECT account_id, created_at FROM sessions WHERE token_hash = ? AND expires_at > NOW()', [hashToken(token)]);
+	return rows[0] === undefined ? null : { accountId: String(rows[0].account_id), createdAt: String(rows[0].created_at) };
 }
 
 // CSRF guard for cookie-authenticated mutations: browsers always send Origin on cross-site POSTs.
