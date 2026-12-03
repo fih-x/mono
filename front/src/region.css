@@ -14,7 +14,7 @@ body {
 .panel {
 	display: flex;
 	flex-direction: column;
-	padding: 1rem 1.8rem 1.6rem;
+	padding: 1rem calc(11px + 37px + 1.5rem) 1.6rem 1.8rem;
 }
 
 .name {
@@ -30,7 +30,7 @@ main {
 
 main,
 #inputs,
-.fuzzy {
+.search {
 	display: flex;
 	flex-direction: column;
 }
@@ -50,6 +50,10 @@ h2 {
 	padding: 1rem 1.5rem;
 	background: #d9d9d9;
 	list-style: none;
+}
+
+#hard .results {
+	min-height: 329px;
 }
 
 .apis {
@@ -155,6 +159,28 @@ ul {
 	background: #d9d9d9;
 	font: 600 24px Inter, system-ui, sans-serif;
 	color: #000;
+}
+
+.stepper {
+	position: fixed;
+	top: 34vh;
+	right: 11px;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-evenly;
+	width: 37px;
+	height: 210px;
+	background: #d9d9d9;
+	text-align: center;
+}
+
+.stepper a {
+	color: #000;
+	text-decoration: none;
+}
+
+.stepper [aria-current] {
+	font-weight: 700;
 }
 
 :focus-visible,
