@@ -55,7 +55,7 @@ const SERVICES = {
 	api: ['api/src/server.ts', {
 		API_HOST: '127.0.0.1', API_PORT: String(API_PORT), TRUST_PROXY: '127.0.0.1', PUBLIC_ORIGIN: `http://localhost:${PORT}`, DATABASE_URL: `http://127.0.0.1:${DATABASE_PORT}`, DATABASE_TOKEN_FILE: key('database-token'),
 		GOOGLE_CLIENT_ID_FILE: key('google-client-id'), GOOGLE_CLIENT_SECRET_FILE: key('google-client-secret'),
-		CREEM_API_BASE: 'https://test-api.creem.io', CREEM_API_KEY_FILE: key('creem-test-api-key'), CREEM_WEBHOOK_SECRET_FILE: key('creem-test-webhook-secret'), ANTHROPIC_API_KEY_FILE: key('anthropic-api-key'), KEENABLE_API_KEY_FILE: key('keenable-api-key'), ANTHROPIC_MODEL: required('ANTHROPIC_MODEL'),
+		CREEM_API_BASE: required('CREEM_API_BASE'), CREEM_API_KEY_FILE: key('creem-test-api-key'), CREEM_WEBHOOK_SECRET_FILE: key('creem-test-webhook-secret'), ANTHROPIC_API_KEY_FILE: key('anthropic-api-key'), KEENABLE_API_KEY_FILE: key('keenable-api-key'), ANTHROPIC_MODEL: required('ANTHROPIC_MODEL'),
 	}],
 	back: ['back/src/main.ts', { PORT, API_URL: `http://127.0.0.1:${API_PORT}`, TRUST_PROXY: '' }],
 };
