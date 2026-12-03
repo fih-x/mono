@@ -1,5 +1,6 @@
 import { BaseMapLayer } from 'globe/src/basemap.ts';
 import type { Camera } from 'globe/src/geometry.ts';
+import { HillshadeLayer } from 'globe/src/hillshade.ts';
 import { createRenderer } from 'globe/src/renderer.ts';
 
 // Line art on white: the globe's fill, a shade off the white background so its edge shows (RGBA).
@@ -12,6 +13,7 @@ const [GLOBE, BACKGROUND] = [[0.97, 0.97, 0.97, 1], [1, 1, 1, 1]];
 export async function mountGlobe(canvas: HTMLCanvasElement) {
 	const renderer = await createRenderer(canvas, GLOBE!, BACKGROUND!);
 	if (renderer === undefined) return undefined;
+	renderer.add(new HillshadeLayer());
 	renderer.add(new BaseMapLayer());
 	const camera: Camera = { lon: 10, lat: 45, altitude: 2, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 };
 	canvas.addEventListener('pointermove', (event) => {
