@@ -60,12 +60,6 @@ button {
 	text-align: center;
 }
 
-button.secondary {
-	padding: 0.25rem 0.75rem;
-	background: var(--muted);
-	font-size: 0.875rem;
-}
-
 button.danger {
 	border: 1px solid #b42318;
 	background: #fff;

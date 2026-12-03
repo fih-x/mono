@@ -10,7 +10,6 @@ interface Account {
 	name: string | null;
 	createdAt: string;
 	identities: { provider: string; createdAt: string }[];
-	passkeys: { id: string; createdAt: string; lastUsedAt: string | null }[];
 }
 
 // Fetched before React mounts, so the account renders without effects or Suspense.
@@ -37,18 +36,10 @@ function Credits({ data }: { data: Promise<CreditsData> }) {
 function AccountPage() {
 	const [name, setName] = useState(ACCOUNT.name);
 	const [draft, setDraft] = useState(ACCOUNT.name ?? '');
-	const [passkeys, setPasskeys] = useState(ACCOUNT.passkeys);
-	const [lastPasskey, setLastPasskey] = useState<string>();
 	async function save(event: FormEvent) {
 		event.preventDefault();
 		const saved = await rename(draft);
 		if (saved !== undefined) setName(saved);
-	}
-	async function remove(id: string) {
-		if (!confirm('Remove this passkey?')) return;
-		const res = await api('DELETE', `/api/account/passkeys/${encodeURIComponent(id)}`);
-		if (res.status === 204) setPasskeys(passkeys.filter((passkey) => passkey.id !== id));
-		if (res.status === 409) setLastPasskey(id);
 	}
 	return (
 		<>
@@ -61,17 +52,6 @@ function AccountPage() {
 			<CreditsBoundary><Suspense><Credits data={CREDITS} /></Suspense></CreditsBoundary>
 			<h2>Linked identities</h2>
 			<ul>{ACCOUNT.identities.map((identity) => <li key={identity.provider}>{identity.provider}, linked {date(identity.createdAt)}</li>)}</ul>
-			<h2>Passkeys</h2>
-			<ul>
-				{passkeys.map((passkey) => (
-					<li key={passkey.id}>
-						Created {date(passkey.createdAt)}, last used {passkey.lastUsedAt === null ? 'never' : date(passkey.lastUsedAt)}{' '}
-						<button type="button" className="secondary" onClick={() => remove(passkey.id)}>Remove</button>
-						{lastPasskey === passkey.id ? ' Your last passkey cannot be removed.' : null}
-					</li>
-				))}
-			</ul>
-			<a href="/app/security">Add a passkey</a>
 			<h2>Edit profile</h2>
 			<form onSubmit={save}>
 				<label>Name <input name="name" maxLength={64} required value={draft} onChange={(event) => setDraft(event.target.value)} /></label>
