@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkout, SectionBoundary, loadCredits } from '../src/credits.ts';
+import { checkout, followPayment, PAID, SectionBoundary, loadCredits } from '../src/credits.ts';
 
 const REQUESTS: { url: string; method: string; body: unknown }[] = [];
 const ANSWERS: Record<string, unknown> = {
@@ -43,4 +43,13 @@ test('a failed credits load renders nothing in place of the section', () => {
 	assert.equal(boundary.render(), 'credits');
 	boundary.state = SectionBoundary.getDerivedStateFromError();
 	assert.equal(boundary.render(), null);
+});
+
+test('back from a payment the balance is re-read until the webhook has credited it, and each read reaches the page', async () => {
+	const [answers, seen, fetch] = [['0', '0', '100'], [] as (string | undefined)[], globalThis.fetch];
+	globalThis.fetch = async () => Response.json({ balance: answers.shift() });
+	PAID.listeners.add(() => seen.push(PAID.balance));
+	await followPayment(3, 0);
+	globalThis.fetch = fetch;
+	assert.deepEqual(seen, ['0', '0', '100']);
 });

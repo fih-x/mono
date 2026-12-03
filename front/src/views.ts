@@ -1,5 +1,5 @@
 import { loadApiKeys, type ApiKey } from './api-keys.ts';
-import { loadCredits, type CreditsData } from './credits.ts';
+import { followPayment, loadCredits, type CreditsData } from './credits.ts';
 import { getReport, listReports, type Report, type ReportSummary } from './reports.ts';
 
 export type View =
@@ -12,6 +12,8 @@ function load(hash: string): View {
 	if (hash === '#search') return { name: 'search' };
 	if (hash === '#reports') return { name: 'reports', reports: listReports() };
 	if (hash.startsWith('#report/')) return { name: 'report', report: getReport(hash.slice('#report/'.length)) };
+	// Creem may append its own query to the success URL, so only the start of the hash is matched.
+	if (hash.startsWith('#credits?paid')) void followPayment(10, 3000);
 	return { name: 'account', credits: loadCredits(), apiKeys: loadApiKeys() };
 }
 

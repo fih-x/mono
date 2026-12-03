@@ -6,7 +6,7 @@ import type { ApiKey } from './api-keys.ts';
 import { ApiKeys } from './components/ApiKeys.tsx';
 import { ReportList, ReportView } from './components/Reports.tsx';
 import { Search } from './components/Search.tsx';
-import { checkout, SectionBoundary, type CreditsData } from './credits.ts';
+import { checkout, PAID, SectionBoundary, type CreditsData } from './credits.ts';
 import { loadView } from './views.ts';
 
 interface Account {
@@ -25,6 +25,7 @@ function date(iso: string): string {
 
 function Credits({ data }: { data: Promise<CreditsData> }) {
 	const { balance, products } = use(data);
+	const paid = useSyncExternalStore((onChange) => (PAID.listeners.add(onChange), () => PAID.listeners.delete(onChange)), () => PAID.balance);
 	const [pending, setPending] = useState(false);
 	const [failed, setFailed] = useState(false);
 	// The button stays disabled while the checkout starts, and through the navigation when it succeeds.
@@ -38,7 +39,8 @@ function Credits({ data }: { data: Promise<CreditsData> }) {
 	return (
 		<>
 			<h2 id="credits">Credits</h2>
-			<p>Balance: <span>{balance}</span></p>
+			<p>Balance: <span>{paid ?? balance}</span></p>
+			{location.hash.startsWith('#credits?paid') ? <p className="notice">Payment received; credits appear when Creem confirms.</p> : null}
 			<ul>{products.map((product) => <li key={product.product_id}><button type="button" disabled={pending} onClick={() => buy(product.product_id)}>Buy {product.credits} credits</button></li>)}</ul>
 			{failed ? <p className="error">Checkout could not be started. Please try again later.</p> : null}
 		</>

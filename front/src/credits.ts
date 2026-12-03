@@ -29,6 +29,17 @@ export class SectionBoundary extends Component<{ children: ReactNode }, { failed
 	}
 }
 
+// Back from Creem's checkout (#credits?paid) the webhook may not have credited the account yet: the balance is re-read
+// every `pause` ms, `times` times, outside React, and the account page shows the latest one.
+export const PAID = { balance: undefined as string | undefined, listeners: new Set<() => void>() };
+export async function followPayment(times: number, pause: number): Promise<void> {
+	for (let read = 0; read < times; read++) {
+		await new Promise((done) => setTimeout(done, pause));
+		PAID.balance = (await getJson<{ balance: string }>('/api/credits/balance')).balance;
+		PAID.listeners.forEach((listener) => listener());
+	}
+}
+
 // True when the browser is on its way to Creem's checkout; false when api refused, so the page can say so.
 export async function checkout(productId: string): Promise<boolean> {
 	const res = await api('POST', '/api/credits/checkout', { product_id: productId });
