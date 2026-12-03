@@ -9,7 +9,7 @@ import { TEST_CONFIG } from './helpers.ts';
 const SECRET = 'dummy_webhook_secret_for_tests';
 const FIXTURE = readFileSync(new URL('fixtures/creem-checkout-completed.json', import.meta.url));
 // HMAC-SHA256 of FIXTURE under SECRET, computed independently with openssl.
-const FIXTURE_SIGNATURE = 'aa733392b39c461203f97fb5bd038ba4bcc58a85f7df3b510ff2f2a690c01ed3';
+const FIXTURE_SIGNATURE = 'd6c066045950396cde44a3f338599b445572cb7f4a5cdd0c7839f8bcd5c8fdd9';
 
 async function setup() {
 	// Mimics the database: UNIQUE(kind, ref) on the ledger rejects a second insert for the same order.
@@ -38,7 +38,7 @@ const withEvent = (edit: (event: any) => void) => {
 test('only a signature over the exact raw bytes is accepted', async () => {
 	const { post, balances } = await setup();
 	const flipped = Buffer.from(FIXTURE);
-	flipped[FIXTURE.indexOf('1000')]! ^= 1;
+	flipped[FIXTURE.indexOf('paid')]! ^= 1;
 	for (const body of [Buffer.from(JSON.stringify(JSON.parse(FIXTURE.toString()))), flipped]) assert.equal(await post(body, { 'creem-signature': FIXTURE_SIGNATURE }), 401);
 	assert.equal(await post(FIXTURE, {}), 401);
 	assert.equal(await post(FIXTURE, { 'creem-signature': FIXTURE_SIGNATURE.slice(2) }), 401);
