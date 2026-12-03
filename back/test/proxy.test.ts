@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request, type IncomingMessage, type OutgoingHttpHeaders, type Server } from 'node:http';
+import { spawnSync } from 'node:child_process';
 import { connect, type AddressInfo } from 'node:net';
 import { trustedProxies } from '../src/proxy.ts';
 import { createBack } from '../src/server.ts';
@@ -58,7 +59,18 @@ test('behind a trusted proxy, api gets the address that proxy appended; anything
 	behind.close();
 	assert.deepEqual(['10.0.0.1', '10.0.0.2', '::1'].map((address) => trustedProxies('10.0.0.1, ::1').check(address, address.includes(':') ? 'ipv6' : 'ipv4')), [true, false, true]);
 	await send(back, '/api/echo', { 'x-forwarded-for': '203.0.113.7' }, Buffer.alloc(0));
-	assert.deepEqual(SEEN.map(({ req }) => req.headers['x-forwarded-for']), ['203.0.113.7', '127.0.0.1', '127.0.0.1']);
+	// Trusting one other hop (compose: the gateway) leaves every other peer's X-Forwarded-For ignored.
+	const otherHop = createBack('Test Name', new URL(`http://127.0.0.1:${(API.address() as AddressInfo).port}`), TILES, trustedProxies('127.0.0.2'));
+	await listen(otherHop);
+	await send(otherHop, '/api/echo', { 'x-forwarded-for': '203.0.113.7' }, Buffer.alloc(0));
+	otherHop.close();
+	assert.deepEqual(SEEN.map(({ req }) => req.headers['x-forwarded-for']), ['203.0.113.7', '127.0.0.1', '127.0.0.1', '127.0.0.1']);
+});
+
+test('back refuses to start without TRUST_PROXY; an empty one means back is the edge', () => {
+	const env = { PATH: process.env.PATH, PRODUCT_NAME: 'Test Name', API_URL: 'http://127.0.0.1:1', PORT: '0' };
+	const run = spawnSync(process.execPath, ['--import', 'tsx', '-e', "await import('./src/main.ts'); process.exit(0)"], { cwd: new URL('..', import.meta.url), env, encoding: 'utf8' });
+	assert.match(run.stderr, /TRUST_PROXY is required/);
 });
 
 test('bodies over 1 MiB get 413 and never reach api', async () => {
