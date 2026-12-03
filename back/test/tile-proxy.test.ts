@@ -20,9 +20,9 @@ function upstream(status: (url: string) => number, template = 'https://tiles.ope
 
 async function serve(budget: number) {
 	const tiles = createTileProxy(budget, 1000);
-	const server = createServer((req, res) => tiles(req.url!, res)).listen(0, '127.0.0.1').unref();
+	const server = createServer((req, res) => tiles(req.url!, String(req.headers['x-client']), res)).listen(0, '127.0.0.1').unref();
 	await new Promise((done) => server.once('listening', done));
-	const request = (path: string) => clientFetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { headers: { cookie: 'session=1', 'x-forwarded-for': '203.0.113.9' } });
+	const request = (path: string, client = 'a') => clientFetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { headers: { cookie: 'session=1', 'x-forwarded-for': '203.0.113.9', 'x-client': client } });
 	return { server, request };
 }
 
@@ -52,5 +52,19 @@ test('a TileJSON that names another host is refused, and that host is never fetc
 	const calls = upstream(() => 200, 'https://tiles.example.test/{z}/{x}/{y}.pbf');
 	const { server, request } = await serve(1024);
 	assert.deepEqual([(await request('/globe/tiles/0/0/0.pbf')).status, calls.length], [502, 1]);
+	server.close();
+});
+
+test('each client gets 1500 upstream fetches a minute, then 429; cache hits, other clients and the next minute are unaffected', async () => {
+	upstream(() => 200);
+	mock.timers.enable({ apis: ['Date'], now: 120_000 });
+	const { server, request } = await serve(1 << 20);
+	const statuses = [];
+	for (let x = 0; x <= 1500; x++) statuses.push((await request(`/globe/tiles/11/${x}/0.pbf`)).status);
+	assert.deepEqual([statuses.filter((status) => status === 200).length, statuses.at(-1)], [1500, 429]);
+	assert.deepEqual([(await request('/globe/tiles/11/0/0.pbf')).status, (await request('/globe/tiles/11/1600/0.pbf', 'b')).status], [200, 200]);
+	mock.timers.tick(60_000);
+	assert.equal((await request('/globe/tiles/11/1601/0.pbf')).status, 200);
+	mock.timers.reset();
 	server.close();
 });
