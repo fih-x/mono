@@ -46,7 +46,7 @@ test('registration options require user verification and bind the challenge to t
 	assert.deepEqual(insert?.params, [options.challenge, '7']);
 });
 
-test('a fresh session registers a software passkey once; replaying, forging or skipping user verification fails and logs no credential', async () => {
+test('a fresh session registers a software passkey once; replaying, forging, malformed or unverified responses get 400 invalid_passkey and log no credential', async () => {
 	const { post, statements, lines } = passkeyApp(NOW());
 	const authenticator = softAuthenticator(TEST_CONFIG.publicOrigin);
 	const options = (await post('/api/auth/passkeys/register/options')).json();
@@ -58,9 +58,13 @@ test('a fresh session registers a software passkey once; replaying, forging or s
 	assert.equal((await post('/api/auth/passkeys/register/verify', { response })).statusCode, 400);
 	const forged = softAuthenticator('https://evil.test');
 	const forgedResponse = forged.register((await post('/api/auth/passkeys/register/options')).json().challenge);
-	assert.equal((await post('/api/auth/passkeys/register/verify', { response: forgedResponse })).statusCode, 500);
 	const unverified = authenticator.register((await post('/api/auth/passkeys/register/options')).json().challenge, 0x41);
-	assert.equal((await post('/api/auth/passkeys/register/verify', { response: unverified })).statusCode, 500);
+	const malformed = authenticator.register((await post('/api/auth/passkeys/register/options')).json().challenge);
+	malformed.response.attestationObject = 'AAAA';
+	for (const bad of [forgedResponse, unverified, malformed]) {
+		const result = await post('/api/auth/passkeys/register/verify', { response: bad });
+		assert.deepEqual([result.statusCode, result.json()], [400, { error: 'invalid_passkey' }]);
+	}
 	for (const secret of [authenticator.id, forged.id, 'evil.test']) assert.ok(!lines.join('').includes(secret), secret);
 });
 
@@ -112,7 +116,12 @@ test('a registered passkey signs in once per challenge with user verification an
 	const refused = await post('/api/auth/passkeys/sign-in/verify', { response: impostor, authorize: 'x=1' });
 	assert.deepEqual([refused.statusCode, refused.headers['set-cookie']], [400, undefined]);
 	const unverified = authenticator.authenticate((await post('/api/auth/passkeys/sign-in/options')).json().challenge, authenticator.id, 0x01);
-	assert.equal((await post('/api/auth/passkeys/sign-in/verify', { response: unverified, authorize: 'x=1' })).statusCode, 500);
+	const malformed = authenticator.authenticate((await post('/api/auth/passkeys/sign-in/options')).json().challenge);
+	malformed.response.signature = 'AAAA';
+	for (const bad of [unverified, malformed]) {
+		const result = await post('/api/auth/passkeys/sign-in/verify', { response: bad, authorize: 'x=1' });
+		assert.deepEqual([result.statusCode, result.json(), result.headers['set-cookie']], [400, { error: 'invalid_passkey' }, undefined]);
+	}
 	assert.ok(!lines.join('').includes(authenticator.id));
 });
 

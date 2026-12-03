@@ -27,6 +27,12 @@ async function enrollingSession(db: Db, request: FastifyRequest) {
 	return session !== null && (session.scope === 'enroll' || Date.now() - Date.parse(`${session.createdAt.replace(' ', 'T')}Z`) < FRESH_MS) ? session : null;
 }
 
+// For the two approved .catch spots: simplewebauthn throws on forged or malformed responses, which are the client's fault.
+function rejected(request: FastifyRequest, error: Error) {
+	request.log.warn({ type: error.name }, 'passkey response rejected');
+	return null;
+}
+
 // Deletes the challenge the response signed, if it is live and was issued to `accountId`: true at most once.
 async function consumeChallenge(db: Db, clientDataJSON: string, accountId: string | null) {
 	const { challenge } = JSON.parse(Buffer.from(clientDataJSON, 'base64url').toString()) as { challenge: string };
@@ -71,9 +77,10 @@ export function passkeyRoutes(app: FastifyInstance, publicOrigin: string, db: Db
 			const { response } = request.body;
 			const challenge = await consumeChallenge(db, response.response.clientDataJSON, session.accountId);
 			if (challenge === null) return reply.code(400).send({ error: 'invalid_passkey' });
-			const { verified, registrationInfo } = await verifyRegistrationResponse({ response, expectedChallenge: challenge, expectedOrigin: publicOrigin, expectedRPID: rpID, requireUserVerification: true });
-			if (!verified || registrationInfo === undefined) return reply.code(400).send({ error: 'invalid_passkey' });
-			const { credential } = registrationInfo;
+			const verification = await verifyRegistrationResponse({ response, expectedChallenge: challenge, expectedOrigin: publicOrigin, expectedRPID: rpID, requireUserVerification: true })
+				.catch((error: Error) => rejected(request, error));
+			if (verification === null || !verification.verified || verification.registrationInfo === undefined) return reply.code(400).send({ error: 'invalid_passkey' });
+			const { credential } = verification.registrationInfo;
 			if (session.scope === 'enroll') {
 				// An enrollment session registers exactly one passkey: consuming it is the gate, so concurrent requests cannot both pass.
 				const consumed = await db([{ sql: "DELETE FROM sessions WHERE token_hash = ? AND scope = 'enroll'", params: [session.tokenHash] }]);
@@ -103,9 +110,10 @@ export function passkeyRoutes(app: FastifyInstance, publicOrigin: string, db: Db
 			const [passkey] = challenge === null ? [] : await selectRows(db, 'SELECT account_id, public_key, counter FROM passkeys WHERE credential_id = ?', [String(response.id)]);
 			if (challenge === null || passkey === undefined) return reply.code(400).send({ error: 'invalid_passkey' });
 			const credential = { id: String(response.id), publicKey: Buffer.from(String(passkey.public_key), 'base64url'), counter: Number(passkey.counter) };
-			const { verified, authenticationInfo } = await verifyAuthenticationResponse({ response, expectedChallenge: challenge, expectedOrigin: publicOrigin, expectedRPID: rpID, credential, requireUserVerification: true });
-			if (!verified) return reply.code(400).send({ error: 'invalid_passkey' });
-			const outcome = await db([{ sql: 'UPDATE passkeys SET counter = ?, last_used_at = NOW() WHERE credential_id = ?', params: [authenticationInfo.newCounter, credential.id] }]);
+			const verification = await verifyAuthenticationResponse({ response, expectedChallenge: challenge, expectedOrigin: publicOrigin, expectedRPID: rpID, credential, requireUserVerification: true })
+				.catch((error: Error) => rejected(request, error));
+			if (verification === null || !verification.verified) return reply.code(400).send({ error: 'invalid_passkey' });
+			const outcome = await db([{ sql: 'UPDATE passkeys SET counter = ?, last_used_at = NOW() WHERE credential_id = ?', params: [verification.authenticationInfo.newCounter, credential.id] }]);
 			if (!outcome.ok) throw new Error(`passkey update rejected: ${outcome.code}`);
 			await startSession(db, reply, String(passkey.account_id), 'full');
 			return { redirect: `/api/oauth/authorize?${new URLSearchParams(authorize)}` };
