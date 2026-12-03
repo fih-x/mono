@@ -60,7 +60,7 @@ export async function chatRoutes(app: FastifyInstance, { db, apiKey, keenableApi
 			betas: ['mcp-client-2025-11-20'],
 			mcp_servers: [{ ...KEENABLE, authorization_token: keenableApiKey }],
 			tools: [KEENABLE_TOOLS],
-			output_config: { effort: 'low' },
+			output_config: { effort: 'high' },
 			system: SYSTEM,
 			messages: [...messages, { role: 'user', content: message }],
 		});
