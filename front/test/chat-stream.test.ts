@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { noticeFor, NOTICES, readChat, sendChat } from '../src/chat-stream.ts';
+import { noticeFor, NOTICES, readChat, sendChat, startOpening } from '../src/chat-stream.ts';
 import { ChatStatus } from '../src/components/Primitives.tsx';
 
 test('reply text arrives in order across chunk boundaries, and done gives the stop reason', async () => {
@@ -55,4 +55,19 @@ test('a reply that ends normally without any text still gets a notice; one with 
 test('while a reply has no text yet the region chat shows the spinner, not a notice', () => {
 	assert.equal(renderToStaticMarkup(createElement(ChatStatus, { waiting: true, notice: undefined })), '<p class="waiting" role="status"><span class="spinner" aria-hidden="true"></span> Waiting for Claude…</p>');
 	assert.equal(renderToStaticMarkup(createElement(ChatStatus, { waiting: false, notice: undefined })), '');
+});
+
+// Bendik's landing flow: the query typed on the landing page is the new conversation's first message once signed in.
+test('the landing query is sent once as the first message: shown at once, the reply streams in, a refusal keeps it with its stop', async () => {
+	const reply = () => new ReadableStream({ start: (controller) => (controller.enqueue(new TextEncoder().encode('data: "[{\\"type\\":\\"info\\",\\"msg\\":\\"Hi\\"}"\n\ndata: "]"\n\nevent: done\ndata: "end_turn"\n\n')), controller.close()) });
+	const answers = [new Response(reply()), new Response(null, { status: 402 })];
+	const sent: unknown[] = [];
+	Object.assign(globalThis, { fetch: async (_url: string, init: RequestInit) => (sent.push(JSON.parse(String(init.body))), answers.shift()) });
+	const opening = startOpening('within 40 km of Zurich');
+	assert.deepEqual(opening.turns, [{ role: 'user', text: 'within 40 km of Zurich' }, { role: 'assistant', text: '' }]);
+	await new Promise<void>((done) => opening.listeners.add(() => opening.stop !== undefined && done()));
+	assert.deepEqual([opening.turns, opening.stop, sent], [[{ role: 'user', text: 'within 40 km of Zurich' }, { role: 'assistant', text: '[{"type":"info","msg":"Hi"}]' }], 'end_turn', [{ message: 'within 40 km of Zurich' }]]);
+	const refused = startOpening('within 40 km of Zurich');
+	await new Promise<void>((done) => refused.listeners.add(() => refused.stop !== undefined && done()));
+	assert.deepEqual([refused.turns, refused.stop], [[{ role: 'user', text: 'within 40 km of Zurich' }], 'insufficient_credits']);
 });

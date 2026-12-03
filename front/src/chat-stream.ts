@@ -43,3 +43,17 @@ export async function sendChat(message: string, onText: (text: string) => void):
 export function historyMessages(turns: { role: Message['role']; content: string }[]): Message[] {
 	return turns.map((turn) => ({ role: turn.role, text: turn.content }));
 }
+
+// Sends the first message of a page outside React and keeps its turns for the page to read: the user's message at once, the reply
+// as it streams (dropped if no text came), then the stop reason. Every change is told to the listeners.
+export function startOpening(message: string) {
+	const opening = { turns: [] as Message[], stop: undefined as string | undefined, listeners: new Set<() => void>() };
+	const set = (turns: Message[], stop?: string) => {
+		opening.turns = turns;
+		opening.stop = stop;
+		opening.listeners.forEach((listener) => listener());
+	};
+	set([{ role: 'user', text: message }, { role: 'assistant', text: '' }]);
+	void sendChat(message, (piece) => set([opening.turns[0]!, { role: 'assistant', text: opening.turns[1]!.text + piece }])).then(({ stop }) => set(opening.turns[1]!.text === '' ? opening.turns.slice(0, 1) : opening.turns, stop));
+	return opening;
+}

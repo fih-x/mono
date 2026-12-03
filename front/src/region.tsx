@@ -1,10 +1,10 @@
 import { Input } from '@base-ui/react/input';
-import { useState, type FormEvent } from 'react';
+import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { api, getJson, SESSION } from './api.ts';
 import { authorize, exchange } from './auth.ts';
-import { historyMessages, noticeFor, sendChat } from './chat-stream.ts';
+import { historyMessages, noticeFor, sendChat, startOpening } from './chat-stream.ts';
 import { mountGlobe } from './globe-view.ts';
 import { CandidateList, CandidateView } from './components/Candidates.tsx';
 import { Icon } from './components/Icon.tsx';
@@ -59,8 +59,9 @@ function RegionPage() {
 	// The stage whose message waits for its reply, if any.
 	const [pending, setPending] = useState<number>();
 	const [notice, setNotice] = useState<string>();
+	const opening = useSyncExternalStore(subscribeOpening, () => OPENING?.turns ?? NO_TURNS);
 	const current = selected === undefined ? stage : 3;
-	const told = messages[0]!.some((message) => message.role === 'user') || files[0]!.length > 0;
+	const told = opening.length > 0 || messages[0]!.some((message) => message.role === 'user') || files[0]!.length > 0;
 	// Edits the chat of one stage; replies keep streaming into the stage they were asked in.
 	function update(at: number, edit: (list: Message[]) => Message[]) {
 		setMessages((all) => all.map((list, index) => (index === at ? edit(list) : list)));
@@ -70,7 +71,7 @@ function RegionPage() {
 		event.preventDefault();
 		const input = event.currentTarget.elements.namedItem('message') as HTMLTextAreaElement;
 		const [at, text] = [current, input.value];
-		const message = messages.every((list) => list.every((turn) => turn.role !== 'user')) && region !== '' ? `Region: ${region}\n\n${text}` : text;
+		const message = opening.length === 0 && messages.every((list) => list.every((turn) => turn.role !== 'user')) && region !== '' ? `Region: ${region}\n\n${text}` : text;
 		input.value = '';
 		setPending(at);
 		setNotice(undefined);
@@ -107,7 +108,9 @@ function RegionPage() {
 		if (ticket === QUOTES.latest) setTotal(price);
 	}
 	function thread(index: number) {
-		return <Thread messages={messages[index]!} files={files[index]!} onRemoveFile={(at) => setFiles(files.map((list, other) => other === index ? list.filter((_, file) => file !== at) : list))} />;
+		// The landing query and its reply follow the stored history in the first stage.
+		const lines = index === 0 ? [...messages[0]!.slice(0, HISTORY.length), ...opening, ...messages[0]!.slice(HISTORY.length)] : messages[index]!;
+		return <Thread messages={lines} files={files[index]!} onRemoveFile={(at) => setFiles(files.map((list, other) => other === index ? list.filter((_, file) => file !== at) : list))} />;
 	}
 	function show(index: number, picked?: Candidate) {
 		setStage(Math.min(index, 2));
@@ -182,7 +185,7 @@ function RegionPage() {
 				)}
 			</div>
 			<footer className="footer">
-				<ChatStatus waiting={pending !== undefined && messages[pending]!.at(-1)!.text === ''} notice={notice} />
+				<ChatStatus waiting={(pending !== undefined && messages[pending]!.at(-1)!.text === '') || opening.at(-1)?.text === ''} notice={notice ?? (OPENING?.stop === undefined ? undefined : noticeFor(OPENING.stop, opening.length > 1))} />
 				<form className="composer" onSubmit={send}>
 					{context.length > 0 ? (
 						<ul className="context" aria-label="context for the chat">
@@ -230,6 +233,7 @@ if (SIGNED_IN) SESSION.token = await exchange();
 else await authorize(undefined, location.pathname + location.search);
 // A new query from the landing page (new=1) starts a fresh conversation; the flag leaves the address so a reload keeps it.
 const QUERY = new URLSearchParams(location.search);
+const FIRST = SIGNED_IN && QUERY.has('new') ? QUERY.get('region') ?? '' : '';
 if (SIGNED_IN && QUERY.has('new')) {
 	await api('DELETE', '/api/chat');
 	QUERY.delete('new');
@@ -238,6 +242,14 @@ if (SIGNED_IN && QUERY.has('new')) {
 // The conversation is kept on the server and shared with the chat page: it opens with what was said so far.
 const HISTORY = SIGNED_IN ? historyMessages(await getJson<{ role: Message['role']; content: string }[]>('/api/chat')) : [];
 const BALANCE = SIGNED_IN ? await balance() : '0';
+// The landing query is the fresh conversation's first message, sent once as the page opens: the flag has left the address, so a
+// reload does not send it again.
+const OPENING = FIRST === '' ? undefined : startOpening(FIRST);
+const NO_TURNS: Message[] = [];
+function subscribeOpening(listener: () => void) {
+	OPENING?.listeners.add(listener);
+	return () => OPENING?.listeners.delete(listener);
+}
 if (SIGNED_IN) createRoot(document.querySelector('#root')!).render(<RegionPage />);
 // The globe in #map, under the candidate view; mounted after the page, so a slow GPU adapter does not hold up the chat.
 const MAP = document.querySelector('#map')!;
