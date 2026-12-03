@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, getJson } from './api.ts';
 import { NOTICES, readChat } from './chat-stream.ts';
-import { Reply } from './components/Reply.tsx';
+import { Answer } from './components/Answer.tsx';
 
 interface Turn {
 	role: 'user' | 'assistant';
@@ -52,7 +52,7 @@ function ChatPage() {
 		<>
 			<h1>Chat</h1>
 			<p>Balance: <span>{balance}</span> credits · <a href="/app/">Account</a></p>
-			<ol className="chat">{turns.map((turn, index) => <li key={index} className={turn.role}>{turn.role === 'assistant' ? <Reply text={turn.content} /> : turn.content}</li>)}</ol>
+			<ol className="chat">{turns.map((turn, index) => <li key={index} className={turn.role}>{turn.role === 'assistant' ? <Answer text={turn.content} /> : turn.content}</li>)}</ol>
 			{pending ? <p className="waiting" role="status"><span className="spinner" aria-hidden="true" /> Waiting for Claude…</p> : null}
 			{notice === undefined ? null : <p className="error">{notice}</p>}
 			<form onSubmit={send}>

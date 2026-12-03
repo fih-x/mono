@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Attachment, Fact, Message } from '../search.ts';
 import { Icon } from './Icon.tsx';
-import { Reply } from './Reply.tsx';
+import { Answer } from './Answer.tsx';
 
 // Label and value rows, as in the parsed requirements, the deep search cards and the report table.
 export function Facts({ facts }: { facts: Fact[] }) {
@@ -30,7 +30,7 @@ function size(bytes: number): string {
 export function Thread({ messages, files, onRemoveFile }: { messages: Message[]; files: Attachment[]; onRemoveFile: (index: number) => void }) {
 	return (
 		<>
-			{messages.map((message, index) => (message.role === 'user' ? <p key={index} className="bubble">{message.text}</p> : <div key={index} className="reply"><Reply text={message.text} /></div>))}
+			{messages.map((message, index) => (message.role === 'user' ? <p key={index} className="bubble">{message.text}</p> : <div key={index} className="reply"><Answer text={message.text} /></div>))}
 			{files.length > 0 ? (
 				<ul className="files">
 					{files.map((file, index) => (

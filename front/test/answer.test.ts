@@ -1,0 +1,42 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Answer, replyObjects } from '../src/components/Answer.tsx';
+
+const render = (text: string) => renderToStaticMarkup(createElement(Answer, { text }));
+const INFO = { type: 'info', msg: 'Looking up coworking spaces in Zurich.' };
+const QUESTION = { type: 'question', msg: 'What type of location are you looking for?' };
+const CANDIDATES = {
+	type: 'candidates_list',
+	schema: ['Name', 'Latitude', 'Longitude', 'Source'],
+	list: [
+		{ Name: 'Example Cowork', Latitude: 47.3769, Longitude: 8.5417, Source: 'https://example.com/cowork' },
+		{ Name: '<script>alert(1)</script>', Latitude: 47.1, Longitude: 8.2, Source: 'javascript:alert(1)' },
+	],
+};
+// The pieces api streams for a reply: each a whole object, then the closing bracket.
+const PIECES = [`[${JSON.stringify(INFO)}`, `,${JSON.stringify(CANDIDATES)}`, ']'];
+
+test('info, question and a candidates table render from the streamed JSON reply, at every point of the stream', () => {
+	assert.deepEqual(replyObjects(PIECES[0]!), [INFO]);
+	assert.deepEqual(replyObjects(PIECES.slice(0, 2).join('')), [INFO, CANDIDATES]);
+	const html = render(PIECES.join(''));
+	assert.ok(html.startsWith('<p>Looking up coworking spaces in Zurich.</p><div class="table"><table><thead><tr><th>Name</th><th>Latitude</th><th>Longitude</th><th>Source</th></tr></thead>'), html);
+	assert.ok(html.includes('<td>Example Cowork</td><td>47.3769</td><td>8.5417</td><td><a href="https://example.com/cowork" target="_blank" rel="noreferrer">https://example.com/cowork</a></td>'), html);
+	assert.equal(render(JSON.stringify([QUESTION])), '<p class="question"><strong>Question:</strong> What type of location are you looking for?</p>');
+});
+
+test('a hostile candidate stays text: no javascript: link, no markup from a cell', () => {
+	const html = render(JSON.stringify([CANDIDATES]));
+	assert.ok(!html.includes('href="javascript:'), html);
+	assert.ok(html.includes('<td>javascript:alert(1)</td>'), html);
+	assert.ok(!html.includes('<script>'), html);
+	assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), html);
+});
+
+test('unknown types show as plain text, and a reply in another shape falls back to Markdown', () => {
+	assert.equal(render('[{"type":"heatmap","image":[[0,1]]}]'), '<p class="mono">{&quot;type&quot;:&quot;heatmap&quot;,&quot;image&quot;:[[0,1]]}</p>');
+	assert.equal(render('**Bold** answer'), '<p><strong>Bold</strong> answer</p>');
+	assert.equal(render('[]'), '');
+});
