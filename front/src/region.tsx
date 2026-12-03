@@ -9,7 +9,7 @@ import { historyMessages, noticeFor, sendChat } from './chat-stream.ts';
 import { mountGlobe } from './globe-view.ts';
 import { CandidateList, CandidateView } from './components/Candidates.tsx';
 import { Icon } from './components/Icon.tsx';
-import { ChatStatus, Facts, Stage, Thread } from './components/Primitives.tsx';
+import { ChatStatus, Facts, SearchReport, Stage, Thread } from './components/Primitives.tsx';
 import type { Attachment, Candidate, Message, SearchData } from './search.ts';
 
 // What the search found: nothing until the search API (/api/search, /api/reports) is wired here. The stages say so instead of
@@ -17,8 +17,8 @@ import type { Attachment, Candidate, Message, SearchData } from './search.ts';
 const DATA: SearchData = {
 	parsed: [],
 	candidates: [],
-	fuzzy: { intro: 'The initial search is not connected yet. Ask Claude in the chat below: it searches the web.', results: [], sourcesIntro: '', sources: [] },
-	deep: { intro: 'The extended site research is not connected yet.', findings: [], outro: '' },
+	fuzzy: { intro: 'The initial search is not connected yet. Ask Claude in the chat below: it searches the web.', results: [], searched: { meta: '', sources: [], rest: [] }, sourcesIntro: '', sources: [] },
+	deep: { intro: 'The extended site research is not connected yet.', findings: [], checked: { meta: '', sources: [], rest: [] }, outro: '' },
 	reports: [],
 };
 const STAGES = ['Your brief', 'Initial search', 'Extended site research', 'Site report'];
@@ -135,6 +135,7 @@ function RegionPage() {
 								</li>
 							))}
 						</ol>
+						<SearchReport title="What I searched" restTitle="Filtered out" searched={DATA.fuzzy.searched} />
 						{DATA.fuzzy.sources.length === 0 ? null : <p>{DATA.fuzzy.sourcesIntro}</p>}
 						{DATA.fuzzy.sources.length === 0 ? null : <fieldset className="card apis">
 							<legend className="label">Detailed data · paid from your credits</legend>
@@ -166,6 +167,7 @@ function RegionPage() {
 								</li>
 							))}
 						</ol>
+						<SearchReport title="What I checked" restTitle="Not checked" searched={DATA.deep.checked} />
 						<p>{DATA.deep.outro}</p>
 						{thread(2)}
 					</Stage>
