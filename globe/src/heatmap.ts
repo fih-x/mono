@@ -26,7 +26,7 @@ struct Sky { @builtin(position) position: vec4f, @location(0) ndc: vec2f }
 	let ray = normalize(frame.forward.xyz + frame.right.xyz * in.ndc.x + frame.up.xyz * in.ndc.y);
 	let b = dot(frame.eye.xyz, ray);
 	let d = b * b - dot(frame.eye.xyz, frame.eye.xyz) + frame.eye.w * frame.eye.w;
-	if (d < 0.0) { discard; }
+	if (d < 0.0 || b >= 0.0) { discard; }
 	let hit = normalize(frame.eye.xyz + ray * (-b - sqrt(d)));
 	let lon = degrees(atan2(hit.z, hit.x));
 	let uv = vec2f((lon - bounds.x - 360.0 * floor((lon - bounds.x) / 360.0)) * bounds.z, (bounds.y - degrees(asin(hit.y))) * bounds.w);

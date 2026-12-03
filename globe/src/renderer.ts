@@ -19,7 +19,8 @@ struct Ground { @location(0) color: vec4f, @builtin(frag_depth) depth: f32 }
 	let ray = normalize(frame.forward.xyz + frame.right.xyz * in.ndc.x + frame.up.xyz * in.ndc.y);
 	let b = dot(frame.eye.xyz, ray);
 	let d = b * b - dot(frame.eye.xyz, frame.eye.xyz) + frame.eye.w * frame.eye.w;
-	if (d < 0.0) { discard; }
+	// No hit, or both hits behind the camera (a ray above the horizon, once the view tilts past it).
+	if (d < 0.0 || b >= 0.0) { discard; }
 	let clip = frame.viewProj * vec4f(ray * (-b - sqrt(d)), 1.0);
 	return Ground(globe, clip.z / clip.w);
 }`;
