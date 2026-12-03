@@ -2,7 +2,7 @@ import { tileSegments, visibleTiles, type Vec3 } from './geometry.ts';
 import { decodeTile } from './mvt.ts';
 import { COPY_DST, DEPTH_FORMAT, FRAME_WGSL, UNIFORM, VERTEX, type Frame, type Gpu, type Layer } from './renderer.ts';
 import { STYLES, styleOf } from './style.ts';
-import { stream, TileCache } from './tiles.ts';
+import { drawable, stream, TileCache } from './tiles.ts';
 
 // OpenStreetMap vector tiles (OpenMapTiles schema) from OpenFreeMap; its TileJSON names the current planet build.
 const TILEJSON = 'https://tiles.openfreemap.org/planet';
@@ -59,13 +59,14 @@ export class BaseMapLayer implements Layer {
 	}
 
 	draw(pass: GPURenderPassEncoder, frame: Frame): void {
-		const wanted = this.retryable(visibleTiles(frame.camera, frame.zoom));
-		stream(wanted, this.cache, this.pending, (key, signal) => this.load(key, signal));
+		const visible = visibleTiles(frame.camera, frame.zoom);
+		stream(this.retryable(visible), this.cache, this.pending, (key, signal) => this.load(key, signal));
 		pass.setPipeline(this.pipeline);
 		pass.setBindGroup(0, this.group);
-		for (const key of wanted) {
-			const tile = this.cache.get(key);
-			if (tile === undefined || tile.count === 0) continue;
+		// Drawing refreshes each drawn tile in the LRU, so tiles standing in for missing ones are not evicted meanwhile.
+		for (const key of drawable(visible, (key) => this.cache.entries.has(key))) {
+			const tile = this.cache.get(key)!;
+			if (tile.count === 0) continue;
 			// The tile centre minus the camera, taken in float64, so only small offsets reach float32.
 			this.gpu.device.queue.writeBuffer(tile.offset, 0, new Float32Array([0, 1, 2, 3].map((k) => (k < 3 ? tile.center[k]! - frame.eye[k]! : 0))));
 			pass.setBindGroup(1, tile.group);

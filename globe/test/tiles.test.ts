@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lonLatOf, stream, TileCache, tileOf, zoomFor } from '../src/tiles.ts';
+import { drawable, lonLatOf, stream, TileCache, tileOf, zoomFor } from '../src/tiles.ts';
 
 test('tile coordinates match Web Mercator and invert', () => {
 	assert.deepEqual(tileOf(13.4, 52.5, 5), [17, 10]);
@@ -29,4 +29,15 @@ test('the cache evicts the least recently used tile, and streaming fetches only 
 	const left = pending.get('e')!;
 	stream(new Set(['a', 'd']), cache, pending, (key) => loads.push(key));
 	assert.deepEqual([loads, [...pending.keys()], left.signal.aborted], [['d', 'e'], ['d'], true]);
+});
+
+test('the old level of detail stays drawn until the new one covers the view, in both directions', () => {
+	const loaded = (...keys: string[]) => (key: string) => keys.includes(key);
+	const children = new Set(['3/2/2', '3/3/2', '3/2/3', '3/3/3']);
+	assert.deepEqual([...drawable(children, loaded('2/1/1', '3/2/2', '3/3/2'))], ['2/1/1']);
+	assert.deepEqual([...drawable(children, loaded('2/1/1', ...children))].sort(), [...children].sort());
+	assert.deepEqual([...drawable(new Set(['2/1/1']), loaded('3/2/2', '3/3/3'))].sort(), ['3/2/2', '3/3/3']);
+	assert.deepEqual([...drawable(new Set(['2/1/1']), loaded('2/1/1', '3/2/2'))], ['2/1/1']);
+	assert.deepEqual([...drawable(children, loaded('3/2/2'))], ['3/2/2']);
+	assert.deepEqual([...drawable(children, loaded())], []);
 });
