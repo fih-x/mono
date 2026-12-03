@@ -69,22 +69,25 @@ test('tilted views up to the horizon have no gaps, with fine tiles near and coar
 });
 
 test('turning the heading keeps the level of every tile that stays in view', () => {
-	const camera = (deg: number) => ({ lon: 9.19, lat: 45.46, altitude: 0.0003, tilt: Math.PI / 3, heading: (deg * Math.PI) / 180, fov: Math.PI / 4, aspect: 1.5 });
 	const level = (tiles: Set<string>, lon: number, lat: number) => Array.from({ length: MAX_ZOOM + 1 }, (_, z) => z).find((z) => tiles.has(tileKey(z, ...tileOf(lon, lat, z))));
-	const changes = (keep: boolean) => {
+	// Level changes of ground points around Milan over a heading sweep, with or without the previous frame.
+	const changes = (altitude: number, tilt: number, sweep: number, step: number, keep: boolean) => {
+		const camera = (deg: number) => ({ lon: 9.19, lat: 45.46, altitude, tilt, heading: (deg * Math.PI) / 180, fov: Math.PI / 4, aspect: 1.5 });
 		let [tiles, count] = [visibleTiles(camera(0), new Set()), 0];
-		for (let deg = 1; deg <= 90; deg++) {
+		for (let deg = 1; deg <= sweep; deg++) {
 			const next = visibleTiles(camera(deg), keep ? tiles : new Set());
 			for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) {
-				const [a, b] = [level(tiles, 9.19 + i * 0.02, 45.46 + j * 0.015), level(next, 9.19 + i * 0.02, 45.46 + j * 0.015)];
+				const [a, b] = [level(tiles, 9.19 + i * step, 45.46 + j * step * 0.75), level(next, 9.19 + i * step, 45.46 + j * step * 0.75)];
 				if (a !== undefined && b !== undefined && a !== b) count++;
 			}
 			tiles = next;
 		}
 		return count;
 	};
-	// Without the previous frame the orbiting eye flips levels where a tile sits near the threshold.
-	assert.deepEqual([changes(true), changes(false) > 0], [0, true]);
+	// Without the previous frame the orbiting eye flips levels where a tile sits near the threshold; with it, none flip, also
+	// over a full turn at 12 km and a 57° tilt (mono-2's recount on #122).
+	assert.deepEqual([changes(0.0003, Math.PI / 3, 90, 0.02, true), changes(0.0003, Math.PI / 3, 90, 0.02, false) > 0], [0, true]);
+	assert.equal(changes(0.002, 1, 360, 0.1, true), 0);
 });
 
 // The normalised device coordinates of (lon, lat) on the surface for a camera.

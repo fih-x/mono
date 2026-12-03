@@ -37,7 +37,7 @@ const EDGE = [0, 0.5].flatMap((t) => [[t, 0], [1, t], [1 - t, 1], [0, 1 - t]]) a
 // The tiles to draw for a camera, each at the level of detail its distance asks for, so a tilted view gets fine tiles
 // nearby and coarse ones towards the horizon. From the whole world down, a tile is dropped once it lies beyond the horizon
 // or outside the view cone, and split while it looks bigger than about a quarter of the view (zoomFor's density at nadir).
-// The tiles of the `previous` frame keep their level until the threshold is passed by a factor √2 either way, so the small
+// The tiles of the `previous` frame keep their level until the threshold is passed by a factor 2 either way, so the small
 // distance changes of an orbiting eye (turning the heading) do not switch levels back and forth.
 export function visibleTiles(camera: Camera, previous: Set<string>): Set<string> {
 	const [position, forward] = cameraFrame(camera);
@@ -57,7 +57,7 @@ export function visibleTiles(camera: Camera, previous: Set<string>): Set<string>
 		// Outside the view cone; a tile whose bounding sphere holds the camera is always kept.
 		if (range > chord && angle(scale(toTile, 1 / range), forward) - Math.asin(chord / range) > view) return;
 		const key = tileKey(z, x, y);
-		if (z === MAX_ZOOM || chord / range <= 0.85 * half * (previous.has(key) ? Math.SQRT2 : split.has(key) ? Math.SQRT1_2 : 1)) tiles.add(key);
+		if (z === MAX_ZOOM || chord / range <= 0.85 * half * (previous.has(key) ? 2 : split.has(key) ? 0.5 : 1)) tiles.add(key);
 		else for (let k = 0; k < 4; k++) visit(z + 1, 2 * x + (k & 1), 2 * y + (k >> 1));
 	};
 	visit(0, 0, 0);
