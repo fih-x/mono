@@ -51,12 +51,8 @@ test('a stale login session stops registration before the authenticator runs', a
 });
 
 test('enrolling: 204 leaves for /app/, 403 reveals the recover links instead of navigating', async () => {
-	const recover = { hidden: true } as HTMLElement;
-	const message = { textContent: '' } as Element;
 	PAGE.verifyStatus = 204;
-	await enroll(recover, message);
-	assert.deepEqual([PAGE.assigned, recover.hidden], ['/app/', true]);
+	assert.deepEqual([await enroll(), PAGE.assigned], [undefined, '/app/']);
 	Object.assign(PAGE, { assigned: '', optionsStatus: 403 });
-	await enroll(recover, message);
-	assert.deepEqual([PAGE.assigned, recover.hidden, message.textContent], ['', false, '']);
+	assert.deepEqual([await enroll(), PAGE.assigned], ['recover', '']);
 });

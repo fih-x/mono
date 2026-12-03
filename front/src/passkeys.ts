@@ -25,9 +25,9 @@ export async function registerPasskey(): Promise<number> {
 
 // Runs on /app/security with the cookie session only: 204 → /app/, where boot leads to sign-in with the new passkey;
 // 403 → the session is missing or stale, so offer re-verification with Google/GitHub.
-export async function enroll(recover: HTMLElement, message: Element): Promise<void> {
+export async function enroll(): Promise<'recover' | 'failed' | undefined> {
 	const status = await registerPasskey();
-	if (status === 204) location.assign('/app/');
-	else if (status === 403) recover.hidden = false;
-	else message.textContent = 'The passkey could not be saved.';
+	if (status !== 204) return status === 403 ? 'recover' : 'failed';
+	location.assign('/app/');
+	return undefined;
 }
