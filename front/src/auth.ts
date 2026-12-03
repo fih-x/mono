@@ -1,7 +1,7 @@
 const CLIENT_ID = 'mono-front';
 const PKCE_KEY = 'pkce';
 
-function base64url(bytes: Uint8Array): string {
+export function base64url(bytes: Uint8Array): string {
 	return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
