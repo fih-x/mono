@@ -135,3 +135,20 @@ test('a reply that fails before any text refunds the whole hold and stores nothi
 	assert.deepEqual(ledger?.params.slice(0, 2), ['7', -0]);
 	assert.equal(statements.some(({ sql }) => sql.includes('INSERT INTO chat_messages')), false);
 });
+
+test('a reply cut off after text reached the caller streams what was complete, keeps the hold and stores nothing', async (t) => {
+	t.after(() => mock.restoreAll());
+	// Up to the second text block's delta: no content_block_stop, message_delta or message_stop follows.
+	claude(() => new Response(streamed(EVENTS.slice(0, 15)), { headers: { 'content-type': 'text/event-stream' } }));
+	const { db, statements } = chatDb(1);
+	const app = buildApp(TEST_CONFIG, db, { write() {} });
+	const response = await app.inject({ method: 'POST', url: '/api/chat', headers: AUTH, payload: { message: 'Hello' } });
+	const [streamedBody, done] = response.body.split('event: done\n');
+	const pieces = (streamedBody ?? '').split('\n\n').filter(Boolean).map((line) => JSON.parse(line.slice('data: '.length)));
+	assert.deepEqual(JSON.parse(pieces.join('')), [{ type: 'info', msg: 'Hi' }]);
+	assert.equal(done, 'data: "error"\n\n');
+	const [, refund, ledger] = await settled(statements);
+	assert.deepEqual(refund?.params, [0, '7']);
+	assert.deepEqual(ledger?.params.slice(0, 2), ['7', -20]);
+	assert.equal(statements.some(({ sql }) => sql.includes('INSERT INTO chat_messages')), false);
+});
