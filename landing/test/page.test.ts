@@ -11,9 +11,9 @@ test('the built page keeps the product name token and the CTAs, and runs no scri
 	assert.doesNotMatch(HTML, /<script|\sstyle=|\son\w+=/i);
 });
 
-test('the globe has 48 frames of 21 rows by 35 columns', () => {
+test('the globe has 120 frames of 21 rows by 35 columns', () => {
 	const frames = globeFrames();
-	assert.equal(frames.length, 48);
+	assert.equal(frames.length, 120);
 	for (const frame of frames) assert.deepEqual(frame.split('\n').map((line) => line.length), Array(21).fill(35));
 	assert.ok(HTML.includes('<div class="globe" aria-hidden="true"><pre>'));
 });
