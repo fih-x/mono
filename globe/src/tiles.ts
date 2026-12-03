@@ -52,6 +52,25 @@ export class TileCache<T> {
 	}
 }
 
+// A tile whose fetch failed waits this long before it is asked for again; a tile that merely left the view does not wait.
+export const RETRY_MS = 10_000;
+
+// The one place a tile fetch may fail, shared by every tile layer: fetches `url` and hands the response to `use`. A failed
+// fetch, a bad status or a failing `use` ends the tile's wait and holds it back for RETRY_MS in `failed`; an aborted load
+// leaves no trace, since a newer load may own its key by then.
+export function fetchTile(url: Promise<string>, key: string, signal: AbortSignal, priority: RequestPriority, pending: Map<string, AbortController>, failed: Map<string, number>, use: (response: Response) => Promise<void>): void {
+	url
+		.then((href) => fetch(href, { signal, priority }))
+		.then(async (response) => {
+			if (!response.ok) throw new Error(`tile ${key}: ${response.status}`);
+			await use(response);
+		})
+		.then(
+			() => signal.aborted || (pending.delete(key), failed.delete(key)),
+			() => signal.aborted || (pending.delete(key), failed.set(key, Date.now() + RETRY_MS)),
+		);
+}
+
 // Starts a load for every wanted tile that is neither cached nor in flight, and aborts in-flight tiles no longer wanted.
 export function stream<T>(wanted: Set<string>, cache: TileCache<T>, pending: Map<string, AbortController>, load: (key: string, signal: AbortSignal) => void): void {
 	for (const [key, controller] of pending) if (!wanted.has(key)) {
