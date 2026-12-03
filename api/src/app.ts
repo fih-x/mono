@@ -26,7 +26,6 @@ export function buildApp(config: Config & CreditsConfig, db: Db, logStream: { wr
 	// Replaces the default 404 handler, which logs the raw URL with its query string.
 	app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: 'not_found' }));
 	app.register(cookie);
-	app.get('/api/health', async () => ({ ok: true }));
 	sessionRoutes(app, config.publicOrigin, db);
 	oauthRoutes(app, config.publicOrigin, db);
 	passkeyRoutes(app, config.publicOrigin, db);
