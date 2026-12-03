@@ -13,6 +13,7 @@ export const TEST_CONFIG: Config = {
 	products: new Map(),
 	apiBase: 'https://creem.test',
 	apiKey: 'creem-key',
+	anthropicModel: 'test-model',
 };
 
 // Records every statement and answers each with the given rows.
