@@ -19,5 +19,5 @@ test('checkout is created only for the caller account and a configured product',
 	assert.equal(bodies.length, 0);
 	const response = await checkout({ product_id: 'prod_pack', account_id: '8', metadata: { account_id: '8' } });
 	assert.deepEqual(response.json(), { checkout_url: 'https://checkout.creem.test/ch_1' });
-	assert.deepEqual(bodies, [{ url: 'https://creem.test/v1/checkouts', body: { product_id: 'prod_pack', success_url: 'https://mono.test/app/', metadata: { account_id: '7' } } }]);
+	assert.deepEqual(bodies, [{ url: 'https://creem.test/v1/checkouts', body: { product_id: 'prod_pack', success_url: 'https://example.test/app/', metadata: { account_id: '7' } } }]);
 });

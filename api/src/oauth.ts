@@ -4,8 +4,8 @@ import type { FastifyInstance } from 'fastify';
 import type { Db } from './db.ts';
 import { hashToken, readSession } from './session.ts';
 
-// The only client: mono's own front, a public client using PKCE.
-const CLIENT_ID = 'mono-front';
+// The only client: our own front, a public client using PKCE.
+const CLIENT_ID = 'front';
 const CODE_SECONDS = 60;
 const TOKEN_SECONDS = 60 * 60;
 const PARAM = { type: 'string', maxLength: 512 };

@@ -10,7 +10,7 @@ const CODE = 'k'.repeat(43);
 const VERIFIER = 'v'.repeat(43);
 const CHALLENGE = createHash('sha256').update(VERIFIER).digest('base64url');
 const CALLBACK = `${TEST_CONFIG.publicOrigin}/app/callback`;
-const FORM = { grant_type: 'authorization_code', code: CODE, redirect_uri: CALLBACK, client_id: 'mono-front', code_verifier: VERIFIER };
+const FORM = { grant_type: 'authorization_code', code: CODE, redirect_uri: CALLBACK, client_id: 'front', code_verifier: VERIFIER };
 
 // Models one code row and the tokens issued from it, applying each exchange batch atomically as MySQL would.
 function codeDb(code: { live: boolean; used: boolean } | undefined) {

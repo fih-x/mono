@@ -5,12 +5,12 @@ import { hashToken } from '../src/session.ts';
 import { fakeDb, TEST_CONFIG } from './helpers.ts';
 
 const CALLBACK = `${TEST_CONFIG.publicOrigin}/app/callback`;
-const QUERY = { response_type: 'code', client_id: 'mono-front', redirect_uri: CALLBACK, code_challenge: 'c'.repeat(43), code_challenge_method: 'S256', state: 's1' };
+const QUERY = { response_type: 'code', client_id: 'front', redirect_uri: CALLBACK, code_challenge: 'c'.repeat(43), code_challenge_method: 'S256', state: 's1' };
 const SESSION = { account_id: '7', created_at: '2026-01-01 00:00:00', scope: 'full' };
 
 async function authorize(query: Record<string, string>, rows = [SESSION]) {
 	const { db, statements } = fakeDb(rows);
-	const response = await buildApp(TEST_CONFIG, db, { write() {} }).inject({ url: `/api/oauth/authorize?${new URLSearchParams(query)}`, headers: { cookie: '__Host-mono_session=t' } });
+	const response = await buildApp(TEST_CONFIG, db, { write() {} }).inject({ url: `/api/oauth/authorize?${new URLSearchParams(query)}`, headers: { cookie: '__Host-session=t' } });
 	return { response, statements, location: new URL(String(response.headers.location), TEST_CONFIG.publicOrigin) };
 }
 

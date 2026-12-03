@@ -72,7 +72,7 @@ test('DELETE needs a sign-in under 10 minutes old, then deletes the account row 
 	const fresh = setup(utc(60 * 1000));
 	const response = await fresh.app.inject({ method: 'DELETE', url: '/api/account', headers: AUTH });
 	assert.equal(response.statusCode, 204);
-	assert.match(String(response.headers['set-cookie']), /^__Host-mono_session=;.*Expires=Thu, 01 Jan 1970/);
+	assert.match(String(response.headers['set-cookie']), /^__Host-session=;.*Expires=Thu, 01 Jan 1970/);
 	assert.deepEqual(fresh.statements.filter((statement) => statement.sql.startsWith('DELETE')), [{ sql: 'DELETE FROM accounts WHERE id = ?', params: ['7'] }]);
 });
 

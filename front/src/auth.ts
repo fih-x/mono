@@ -1,4 +1,4 @@
-const CLIENT_ID = 'mono-front';
+const CLIENT_ID = 'front';
 const PKCE_KEY = 'pkce';
 
 export function base64url(bytes: Uint8Array): string {
