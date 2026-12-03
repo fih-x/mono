@@ -24,20 +24,6 @@ export interface Candidate {
 	score: string;
 }
 
-export interface Result {
-	candidate: string;
-	description: string;
-	meta: string;
-}
-
-// Data the extended research can pull in; price in credits, 0 when included.
-export interface DataSource {
-	id: string;
-	name: string;
-	description: string;
-	price: number;
-}
-
 export interface Findings {
 	candidate: string;
 	facts: Fact[];
@@ -69,7 +55,6 @@ export interface Searched {
 export interface SearchData {
 	parsed: Fact[];
 	candidates: Candidate[];
-	fuzzy: { intro: string; results: Result[]; searched: Searched; sourcesIntro: string; sources: DataSource[] };
 	deep: { intro: string; findings: Findings[]; checked: Searched; outro: string };
 	reports: Report[];
 }
