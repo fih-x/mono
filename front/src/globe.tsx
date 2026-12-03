@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { bootGlobe } from './globe-boot.ts';
 
-// Dark line art: the globe's fill and the background (linear RGBA).
-const [GLOBE, BACKGROUND] = [[0.035, 0.04, 0.055, 1], [0.01, 0.012, 0.018, 1]];
+// Line art on white: the globe's fill, a shade off the white background so its edge shows (RGBA).
+const [GLOBE, BACKGROUND] = [[0.97, 0.97, 0.97, 1], [1, 1, 1, 1]];
 
 // Starts the renderer on the canvas; false without WebGPU. Dragging rotates, the wheel (and trackpad pinch) changes the
 // altitude, and the latitude stays within ±85° because the camera frame degenerates at the poles.
