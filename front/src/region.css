@@ -94,6 +94,31 @@ input[type='file'] {
 	height: 100%;
 }
 
+/* A clicked pin's card, next to the pin on the globe. */
+.pin-card {
+	position: absolute;
+	top: 0;
+	left: 0;
+	max-width: 280px;
+	max-height: 60%;
+	overflow: auto;
+}
+
+.pin-card dl {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+}
+
+.pin-card dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.pin-card .icon-button {
+	float: right;
+}
+
 #overlay {
 	position: absolute;
 	inset: 0;

@@ -21,3 +21,22 @@ const BUMPS: Record<string, number[][]> = {
 	noise: [[0.2, 0.5, 0.03, 1], [0.4, 0.5, 0.03, 1], [0.6, 0.5, 0.03, 1], [0.8, 0.5, 0.03, 1], [0.5, 0.2, 0.12, 0.4]],
 };
 export const DEMO_HEATMAPS: Record<string, number[][]> = Object.fromEntries(Object.entries(BUMPS).map(([name, bumps]) => [name, Array.from({ length: 64 }, (_, y) => Array.from({ length: 64 }, (_, x) => Math.min(1, bumps.reduce((sum, [u, v, spread, weight]) => sum + weight! * Math.exp(-((x / 63 - u!) ** 2 + (y / 63 - v!) ** 2) / (2 * spread! ** 2)), 0))))]));
+
+// A place the chat put on the map: its coordinates and the whole object it came from, shown when its pin is clicked.
+export type Place = { lon: number; lat: number; fields: Record<string, unknown> };
+
+// The places in a reply's objects: map_pins and candidates_list items with WGS84 Latitude and Longitude in range.
+export function placesOf(objects: Record<string, unknown>[]): Place[] {
+	return objects.filter((object) => (object.type === 'map_pins' || object.type === 'candidates_list') && Array.isArray(object.list)).flatMap((object) => (object.list as unknown[]).flatMap((item) => {
+		const fields = typeof item === 'object' && item !== null ? (item as Record<string, unknown>) : {};
+		const [lon, lat] = [Number(fields.Longitude), Number(fields.Latitude)];
+		return Math.abs(lon) <= 180 && Math.abs(lat) <= 90 && typeof fields.Longitude === 'number' && typeof fields.Latitude === 'number' ? [{ lon, lat, fields }] : [];
+	}));
+}
+
+// A view of all the places: the middle of their bounding box, at the scale its larger side asks for.
+export function boundsView(places: Place[]): { lon: number; lat: number; scale: 'continent' | 'country' | 'city' } {
+	const [lons, lats] = [places.map((place) => place.lon), places.map((place) => place.lat)];
+	const span = Math.max(Math.max(...lons) - Math.min(...lons), Math.max(...lats) - Math.min(...lats));
+	return { lon: (Math.max(...lons) + Math.min(...lons)) / 2, lat: (Math.max(...lats) + Math.min(...lats)) / 2, scale: span > 20 ? 'continent' : span > 2 ? 'country' : 'city' };
+}
