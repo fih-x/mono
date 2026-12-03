@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { getJson, SESSION } from './api.ts';
 import { authorize, exchange } from './auth.ts';
 import { historyMessages, noticeFor, sendChat } from './chat-stream.ts';
+import { mountGlobe } from './globe-view.ts';
 import { CandidateList, CandidateView } from './components/Candidates.tsx';
 import { Icon } from './components/Icon.tsx';
 import { ChatStatus, Facts, Stage, Thread } from './components/Primitives.tsx';
@@ -30,7 +31,7 @@ function candidate(id: string): Candidate {
 	return DATA.candidates.find((other) => other.id === id)!;
 }
 
-// The chat column: region and requirements, then the fuzzy and the deep search, then one candidate. #map, left of it, is left empty for the globe.
+// The chat column: region and requirements, then the fuzzy and the deep search, then one candidate. #map, left of it, holds the globe.
 function RegionPage() {
 	const [stage, setStage] = useState(0);
 	const [region, setRegion] = useState(new URLSearchParams(location.search).get('region') ?? '');
@@ -210,3 +211,7 @@ else await authorize(undefined, location.pathname + location.search);
 // The conversation is kept on the server and shared with the chat page: it opens with what was said so far.
 const HISTORY = SIGNED_IN ? historyMessages(await getJson<{ role: Message['role']; content: string }[]>('/api/chat')) : [];
 if (SIGNED_IN) createRoot(document.querySelector('#root')!).render(<RegionPage />);
+// The globe in #map, under the candidate view; mounted after the page, so a slow GPU adapter does not hold up the chat.
+const MAP = document.querySelector('#map')!;
+const GLOBE = SIGNED_IN ? mountGlobe(MAP.appendChild(document.createElement('canvas'))) : undefined;
+void GLOBE?.then((renderer) => renderer === undefined && (MAP.textContent = 'This globe needs a browser with WebGPU.'));
