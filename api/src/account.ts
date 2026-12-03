@@ -7,7 +7,7 @@ const REAUTH_MS = 10 * 60 * 1000;
 const NAME_BODY = { type: 'object', required: ['name'], additionalProperties: false, properties: { name: { type: 'string', minLength: 1, maxLength: 64 } } };
 
 // MySQL DATETIME strings are UTC 'YYYY-MM-DD HH:MM:SS'; the API speaks ISO 8601.
-function iso(value: unknown) {
+export function iso(value: unknown) {
 	return value === null ? null : `${String(value).replace(' ', 'T')}Z`;
 }
 

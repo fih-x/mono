@@ -1,6 +1,7 @@
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import { accountRoutes } from './account.ts';
+import { apiKeyRoutes } from './api-keys.ts';
 import type { Config } from './config.ts';
 import { credits } from './credits/index.ts';
 import type { Db } from './db.ts';
@@ -28,6 +29,7 @@ export function buildApp(config: Config, db: Db, logStream: { write(line: string
 	oauthRoutes(app, config.publicOrigin, db);
 	app.register(signupRoutes, { publicOrigin: config.publicOrigin, productName: config.productName, db, providers: config.providers });
 	app.register(accountRoutes, { prefix: '/api/account', db });
+	app.register(apiKeyRoutes, { prefix: '/api/account/api-keys', db });
 	app.register(credits, { prefix: '/api/credits', db, publicOrigin: config.publicOrigin, webhookSecret: config.webhookSecret, products: config.products, apiBase: config.apiBase, apiKey: config.apiKey });
 	return app;
 }
