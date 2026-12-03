@@ -1,0 +1,56 @@
+import { test, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { createTileProxy } from '../src/tile-proxy.ts';
+
+const layer = (name: string) => [0x1a, name.length + 4, 0x0a, name.length, ...Buffer.from(name), 0x28, 1];
+const TILE = Uint8Array.from([...layer('place'), ...layer('water')]);
+const clientFetch = globalThis.fetch;
+
+// Upstream: the planet TileJSON, then tiles answered by `status` per URL; every call and its options are recorded.
+function upstream(status: (url: string) => number, template = 'https://tiles.openfreemap.org/planet/build/{z}/{x}/{y}.pbf') {
+	const calls: unknown[][] = [];
+	mock.method(globalThis, 'fetch', async (...args: unknown[]) => {
+		calls.push(args);
+		return String(args[0]).endsWith('/planet') ? Response.json({ tiles: [template] }) : new Response(status(String(args[0])) === 200 ? TILE : null, { status: status(String(args[0])) });
+	});
+	return calls;
+}
+
+async function serve(budget: number) {
+	const tiles = createTileProxy(budget, 1000);
+	const server = createServer((req, res) => tiles(req.url!, res)).listen(0, '127.0.0.1').unref();
+	await new Promise((done) => server.once('listening', done));
+	const request = (path: string) => clientFetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { headers: { cookie: 'session=1', 'x-forwarded-for': '203.0.113.9' } });
+	return { server, request };
+}
+
+test('a tile is fetched once with nothing from the client, stripped to the drawn layers, then served from the cache', async () => {
+	const calls = upstream(() => 200);
+	const { server, request } = await serve(1024);
+	for (let i = 0; i < 2; i++) {
+		const response = await request('/globe/tiles/3/7/2.pbf');
+		assert.deepEqual([response.status, response.headers.get('cache-control'), [...new Uint8Array(await response.arrayBuffer())]], [200, 'public, max-age=86400', layer('water')]);
+	}
+	assert.deepEqual(calls.map(([url, init]) => [url, Object.keys(init as object)]), [['https://tiles.openfreemap.org/planet', ['signal']], ['https://tiles.openfreemap.org/planet/build/3/7/2.pbf', ['signal']]]);
+	server.close();
+});
+
+test('coordinates outside the tile pyramid are 400; upstream 404 stays 404, other failures are 502; the budget evicts', async () => {
+	const calls = upstream((url) => (url.includes('/0/0/0') ? 404 : url.includes('/1/') ? 500 : 200));
+	const { server, request } = await serve(layer('water').length);
+	for (const path of ['/globe/tiles/15/0/0.pbf', '/globe/tiles/2/4/0.pbf', '/globe/tiles/2/0/4.pbf', '/globe/tiles/a/0/0.pbf', '/globe/tiles/2/0/0']) assert.equal((await request(path)).status, 400, path);
+	assert.deepEqual([(await request('/globe/tiles/0/0/0.pbf')).status, (await request('/globe/tiles/0/0/0.pbf')).status, (await request('/globe/tiles/1/1/1.pbf')).status], [404, 404, 502]);
+	assert.equal(calls.filter(([url]) => String(url).endsWith('/0/0/0.pbf')).length, 1);
+	for (const path of ['/globe/tiles/2/1/1.pbf', '/globe/tiles/2/2/2.pbf', '/globe/tiles/2/1/1.pbf']) await (await request(path)).arrayBuffer();
+	assert.equal(calls.filter(([url]) => String(url).endsWith('/2/1/1.pbf')).length, 2);
+	server.close();
+});
+
+test('a TileJSON that names another host is refused, and that host is never fetched', async () => {
+	const calls = upstream(() => 200, 'https://tiles.example.test/{z}/{x}/{y}.pbf');
+	const { server, request } = await serve(1024);
+	assert.deepEqual([(await request('/globe/tiles/0/0/0.pbf')).status, calls.length], [502, 1]);
+	server.close();
+});
