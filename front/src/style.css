@@ -138,9 +138,13 @@ input {
 	font-weight: 600;
 }
 
-.chat .table {
-	overflow-x: auto;
+.chat .assistant {
 	white-space: normal;
+}
+
+.chat .table,
+.chat pre {
+	overflow-x: auto;
 }
 
 .chat table {

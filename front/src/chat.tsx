@@ -1,8 +1,8 @@
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, getJson } from './api.ts';
-import { cellLink, splitTables } from './chat-markdown.ts';
 import { readChat } from './chat-stream.ts';
+import { Reply } from './components/Reply.tsx';
 
 interface Turn {
 	role: 'user' | 'assistant';
@@ -30,25 +30,6 @@ setInterval(async () => {
 function subscribe(listener: () => void) {
 	BALANCE.listeners.add(listener);
 	return () => BALANCE.listeners.delete(listener);
-}
-
-function Cell({ text }: { text: string }) {
-	const link = cellLink(text);
-	return link === undefined ? <>{text}</> : <a href={link.href} target="_blank" rel="noreferrer">{link.text}</a>;
-}
-
-// Markdown tables in a reply render as tables; everything else stays plain text.
-function Reply({ text }: { text: string }) {
-	return splitTables(text).map((block, index) =>
-		block.kind === 'text' ? <div key={index}>{block.text}</div> : (
-			<div key={index} className="table">
-				<table>
-					<thead><tr>{block.header.map((cell, column) => <th key={column}><Cell text={cell} /></th>)}</tr></thead>
-					<tbody>{block.rows.map((row, line) => <tr key={line}>{row.map((cell, column) => <td key={column}><Cell text={cell} /></td>)}</tr>)}</tbody>
-				</table>
-			</div>
-		),
-	);
 }
 
 function ChatPage() {
