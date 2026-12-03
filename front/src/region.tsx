@@ -280,6 +280,13 @@ const BALANCE = SIGNED_IN ? await balance() : '0';
 // The landing query is the fresh conversation's first message, sent once as the page opens: the flag has left the address, so a
 // reload does not send it again.
 const OPENING = FIRST === '' ? undefined : startOpening(FIRST);
+// Its reply drives the globe like a typed one: places fly and pin as they stream, and a reply with places but no fly_to frames
+// them when it ends.
+let openingShown = 0;
+OPENING?.listeners.add(() => {
+	openingShown = follow(OPENING.turns[1]?.text ?? '', openingShown);
+	if (OPENING.stop !== undefined) frame(OPENING.turns[1]?.text ?? '');
+});
 const NO_TURNS: Message[] = [];
 function subscribeOpening(listener: () => void) {
 	OPENING?.listeners.add(listener);
