@@ -28,3 +28,22 @@ export function wheelAltitude(altitude: number, deltaY: number, deltaMode: numbe
 	const pixels = deltaY * (deltaMode === 1 ? 16 : deltaMode === 2 ? pageHeight : 1);
 	return Math.max(1e-4, Math.min(10, altitude * Math.exp(pixels * ZOOM_PER_PIXEL)));
 }
+
+// A place the chat put on the map: its coordinates and the whole object it came from, shown when its pin is clicked.
+export type Place = { lon: number; lat: number; fields: Record<string, unknown> };
+
+// The places in a reply's objects: map_pins and candidates_list items with WGS84 Latitude and Longitude in range.
+export function placesOf(objects: Record<string, unknown>[]): Place[] {
+	return objects.filter((object) => (object.type === 'map_pins' || object.type === 'candidates_list') && Array.isArray(object.list)).flatMap((object) => (object.list as unknown[]).flatMap((item) => {
+		const fields = typeof item === 'object' && item !== null ? (item as Record<string, unknown>) : {};
+		const [lon, lat] = [Number(fields.Longitude), Number(fields.Latitude)];
+		return Math.abs(lon) <= 180 && Math.abs(lat) <= 90 && typeof fields.Longitude === 'number' && typeof fields.Latitude === 'number' ? [{ lon, lat, fields }] : [];
+	}));
+}
+
+// A view of all the places: the middle of their bounding box, at the scale its larger side asks for.
+export function boundsView(places: Place[]): { lon: number; lat: number; scale: 'continent' | 'country' | 'city' } {
+	const [lons, lats] = [places.map((place) => place.lon), places.map((place) => place.lat)];
+	const span = Math.max(Math.max(...lons) - Math.min(...lons), Math.max(...lats) - Math.min(...lats));
+	return { lon: (Math.max(...lons) + Math.min(...lons)) / 2, lat: (Math.max(...lats) + Math.min(...lats)) / 2, scale: span > 20 ? 'continent' : span > 2 ? 'country' : 'city' };
+}
