@@ -22,6 +22,11 @@ export function Stage({ number, title, done, summary, children }: { number: stri
 	);
 }
 
+// Below the threads: why the last send failed, if it did.
+export function ChatStatus({ notice }: { notice: string | undefined }) {
+	return notice === undefined ? null : <p className="notice" role="alert">{notice}</p>;
+}
+
 function size(bytes: number): string {
 	return bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`;
 }

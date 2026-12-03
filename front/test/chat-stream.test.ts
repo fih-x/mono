@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readChat, sendChat } from '../src/chat-stream.ts';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { noticeFor, NOTICES, readChat, sendChat } from '../src/chat-stream.ts';
+import { ChatStatus } from '../src/components/Primitives.tsx';
 
 test('reply text arrives in order across chunk boundaries, and done gives the stop reason', async () => {
 	const chunks = ['data: "Hel', 'lo"\n\ndata: " wor', 'ld"\n\nevent: done\ndata: "end_turn"\n\n'];
@@ -25,4 +28,26 @@ test('sendChat streams an accepted reply, and reports refusals (402 as too few c
 	assert.deepEqual([texts, sent[0]], [['Hi'], { message: 'Region: Bern\n\nhello' }]);
 	assert.deepEqual(await sendChat('x', () => {}), { accepted: false, stop: 'insufficient_credits' });
 	assert.deepEqual(await sendChat('x', () => {}), { accepted: false, stop: 'error' });
+});
+
+// Bendik's case: /app/region?region=give+cookie%0D%0A, a message typed, and the send refused (no credits) or the reply failed.
+test('a refused or failed send of the region page always ends in a visible notice, CR/LF region included', async () => {
+	const region = new URLSearchParams('?region=give+cookie%0D%0A').get('region');
+	const message = `Region: ${region}\n\nhello`;
+	const failed = () => new ReadableStream({ start: (controller) => (controller.enqueue(new TextEncoder().encode('event: done\ndata: "error"\n\n')), controller.close()) });
+	const answers = [new Response(null, { status: 402 }), new Response(failed())];
+	const sent: unknown[] = [];
+	Object.assign(globalThis, { fetch: async (_url: string, init: RequestInit) => (sent.push(JSON.parse(String(init.body))), answers.shift()) });
+	const refused = await sendChat(message, () => {});
+	const broken = await sendChat(message, () => {});
+	assert.deepEqual(sent, [{ message: 'Region: give cookie\r\n\n\nhello' }, { message: 'Region: give cookie\r\n\n\nhello' }]);
+	assert.equal(noticeFor(refused.stop, false), NOTICES.get('insufficient_credits'));
+	assert.equal(noticeFor(broken.stop, false), NOTICES.get('error'));
+	assert.equal(renderToStaticMarkup(createElement(ChatStatus, { notice: noticeFor(refused.stop, false) })), `<p class="notice" role="alert">${NOTICES.get('insufficient_credits')}</p>`);
+});
+
+test('a reply that ends normally without any text still gets a notice; one with text gets none', () => {
+	assert.equal(noticeFor('end_turn', false), NOTICES.get('error'));
+	assert.equal(noticeFor('end_turn', true), undefined);
+	assert.equal(noticeFor('max_tokens', true), NOTICES.get('max_tokens'));
 });
