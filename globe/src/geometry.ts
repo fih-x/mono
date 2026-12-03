@@ -1,5 +1,5 @@
 import type { Layer } from './mvt.ts';
-import { lonLatOf, tileKey, tileOf } from './tiles.ts';
+import { lonLatOf, MAX_ZOOM, tileKey } from './tiles.ts';
 
 export type Vec3 = [number, number, number];
 // An orbit camera around the surface point (lon, lat): `altitude` earth radii away from it, tilted `tilt` radians from
@@ -31,19 +31,31 @@ export function cameraFrame(camera: Camera): [Vec3, Vec3, Vec3, Vec3] {
 	return [add(target, scale(forward, -camera.altitude)), forward, right, cross(forward, right)];
 }
 
-// The tiles at zoom z that a 17×17 grid of view rays hits on the sphere.
-export function visibleTiles(camera: Camera, z: number): Set<string> {
-	const [position, forward, right, up] = cameraFrame(camera);
-	const half = Math.tan(camera.fov / 2);
+// A tile's corners and edge midpoints, as fractions of the tile.
+const EDGE = [0, 0.5].flatMap((t) => [[t, 0], [1, t], [1 - t, 1], [0, 1 - t]]) as [number, number][];
+
+// The tiles to draw for a camera, each at the level of detail its distance asks for, so a tilted view gets fine tiles
+// nearby and coarse ones towards the horizon. From the whole world down, a tile is dropped once it lies beyond the horizon
+// or outside the view cone, and split while it looks bigger than about a quarter of the view (zoomFor's density at nadir).
+export function visibleTiles(camera: Camera): Set<string> {
+	const [position, forward] = cameraFrame(camera);
+	const distance = Math.sqrt(dot(position, position));
+	const [below, horizon] = [scale(position, 1 / distance), Math.acos(1 / distance)];
+	const [half, angle] = [Math.tan(camera.fov / 2), (a: Vec3, b: Vec3) => Math.acos(Math.max(-1, Math.min(1, dot(a, b))))];
+	const view = Math.atan(half * Math.sqrt(1 + camera.aspect ** 2));
 	const tiles = new Set<string>();
-	for (let i = 0; i <= 16; i++) for (let j = 0; j <= 16; j++) {
-		const ray = unit(add(forward, add(scale(right, (i / 8 - 1) * half * camera.aspect), scale(up, (j / 8 - 1) * half))));
-		const b = dot(position, ray);
-		const discriminant = b * b - dot(position, position) + 1;
-		if (discriminant < 0) continue;
-		const hit = add(position, scale(ray, -b - Math.sqrt(discriminant)));
-		tiles.add(tileKey(z, ...tileOf((Math.atan2(hit[2], hit[0]) * 180) / Math.PI, (Math.asin(hit[1]) * 180) / Math.PI, z)));
-	}
+	const visit = (z: number, x: number, y: number) => {
+		const center = toSphere(...lonLatOf(z, x + 0.5, y + 0.5));
+		const radius = Math.max(...EDGE.map(([u, v]) => angle(center, toSphere(...lonLatOf(z, x + u, y + v)))));
+		if (angle(center, below) - radius > horizon) return;
+		const toTile = add(center, scale(position, -1));
+		const [range, chord] = [Math.sqrt(dot(toTile, toTile)), 2 * Math.sin(radius / 2)];
+		// Outside the view cone; a tile whose bounding sphere holds the camera is always kept.
+		if (range > chord && angle(scale(toTile, 1 / range), forward) - Math.asin(chord / range) > view) return;
+		if (z === MAX_ZOOM || chord / range <= 0.85 * half) tiles.add(tileKey(z, x, y));
+		else for (let k = 0; k < 4; k++) visit(z + 1, 2 * x + (k & 1), 2 * y + (k >> 1));
+	};
+	visit(0, 0, 0);
 	return tiles;
 }
 
