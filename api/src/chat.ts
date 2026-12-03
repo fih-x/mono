@@ -20,6 +20,7 @@ const RATE_LIMIT = { max: 20, timeWindow: '1 minute' };
 // Anthropic connects to Keenable's MCP server itself; only search and fetch are enabled, not the account's billing.
 const KEENABLE = { type: 'url', url: 'https://api.keenable.ai/mcp', name: 'keenable' } as const;
 const KEENABLE_TOOLS = { type: 'mcp_toolset', mcp_server_name: KEENABLE.name, default_config: { enabled: false }, configs: { search_web_pages: { enabled: true }, fetch_page_content: { enabled: true } } } as const;
+const OPENING = JSON.stringify([{ type: 'question', msg: 'What type of location are you looking for?' }]);
 const SYSTEM = `You are the assistant of a location intelligence product that combines hard data (zoning, foot traffic, climate) with fuzzy data (reviews, blogs, online sentiment) into location reports. Help the user think through site selection. Be concise. Always respond in English, whatever language the user writes in.
 
 For web searches, use the Keenable tools: search_web_pages to find pages, fetch_page_content when the snippets are not enough. Search whenever current or local facts matter. Before your first search, write one short sentence acknowledging the request and saying what you are about to look up, so the user sees a reply right away; then run the searches.
@@ -31,7 +32,9 @@ Write each message as one complete JSON array of objects: no Markdown, no code f
 
 Example answer: [{"type": "candidates_list", "schema": ["Name", "Address", "Source"], "list": [{"Name": "Example Cowork", "Address": "Hardstrasse 1, Zurich", "Source": "https://example.com/cowork"}]}, {"type": "info", "msg": "more: ..."}]
 
-Mention missing data, unavailable sources and suggestions for further research only in a final "info" object whose msg starts with "more:", never in the other objects. Leave it out when there is nothing to add.`;
+Mention missing data, unavailable sources and suggestions for further research only in a final "info" object whose msg starts with "more:", never in the other objects. Leave it out when there is nothing to add.
+
+The conversation opened with this question from you: ${OPENING}. The user's first message answers it.`;
 const MESSAGE_BODY = { type: 'object', required: ['message'], additionalProperties: false, properties: { message: { type: 'string', minLength: 1, maxLength: 8000 } } };
 
 export async function chatRoutes(app: FastifyInstance, { db, apiKey, keenableApiKey }: { db: Db; apiKey: string; keenableApiKey: string }) {
@@ -43,7 +46,7 @@ export async function chatRoutes(app: FastifyInstance, { db, apiKey, keenableApi
 	const history = (accountId: string) =>
 		selectRows(db, `SELECT role, content FROM (SELECT id, role, content FROM chat_messages WHERE account_id = ? ORDER BY id DESC LIMIT ${HISTORY_MESSAGES}) AS recent ORDER BY id`, [accountId]);
 
-	app.get('/', async (request) => history(request.accountId));
+	app.get('/', async (request) => [{ role: 'assistant', content: OPENING }, ...(await history(request.accountId))]);
 
 	app.delete('/', async (request, reply) => {
 		const outcome = await db([{ sql: 'DELETE FROM chat_messages WHERE account_id = ?', params: [request.accountId] }]);

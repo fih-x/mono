@@ -65,6 +65,15 @@ test('chat needs an access token and enough credits for the hold', async (t) => 
 	assert.equal(requests.length, 0);
 });
 
+test('chat history starts with the opening question, then the stored turns', async (t) => {
+	t.after(() => mock.restoreAll());
+	const { db } = chatDb(0);
+	const app = buildApp(TEST_CONFIG, db, { write() {} });
+	const response = await app.inject({ method: 'GET', url: '/api/chat', headers: AUTH });
+	assert.equal(response.statusCode, 200);
+	assert.deepEqual(response.json(), [{ role: 'assistant', content: '[{"type":"question","msg":"What type of location are you looking for?"}]' }, ...HISTORY]);
+});
+
 test('chat streams the reply after the stored history with Keenable, charges the tokens and Keenable calls used and stores the turn', async (t) => {
 	t.after(() => mock.restoreAll());
 	const requests = claude(() => new Response(EVENTS.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } }));
