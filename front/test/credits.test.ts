@@ -18,6 +18,13 @@ test('the balance loads as the exact decimal string', async () => {
 	assert.deepEqual(await loadCredits(), { balance: '9007199254740993', products: [{ product_id: 'prod_pack', credits: 100 }] });
 });
 
+test('a failing balance request rejects, so the error boundary hides the section instead of a blank balance', async () => {
+	const balance = ANSWERS['/api/credits/balance'];
+	ANSWERS['/api/credits/balance'] = undefined;
+	await assert.rejects(loadCredits());
+	ANSWERS['/api/credits/balance'] = balance;
+});
+
 test('a pack checkout sends the product and navigates to the returned checkout URL', async () => {
 	await checkout('prod_pack');
 	assert.deepEqual(REQUESTS.at(-1), { url: '/api/credits/checkout', method: 'POST', body: { product_id: 'prod_pack' } });

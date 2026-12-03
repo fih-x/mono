@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react';
-import { api } from './api.ts';
+import { api, getJson } from './api.ts';
 
 interface Product {
 	product_id: string;
@@ -13,8 +13,8 @@ export interface CreditsData {
 
 // The balance stays the decimal string the API sends: BIGINT may exceed Number precision.
 export async function loadCredits(): Promise<CreditsData> {
-	const { balance } = (await (await api('GET', '/api/credits/balance')).json()) as { balance: string };
-	const products = (await (await api('GET', '/api/credits/products')).json()) as Product[];
+	const { balance } = await getJson<{ balance: string }>('/api/credits/balance');
+	const products = await getJson<Product[]>('/api/credits/products');
 	return { balance, products };
 }
 

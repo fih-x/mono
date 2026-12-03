@@ -13,3 +13,10 @@ export async function api(method: string, path: string, body?: unknown): Promise
 	}
 	return res;
 }
+
+// GETs a JSON resource; any non-2xx rejects, so an error body is never rendered as data.
+export async function getJson<T>(path: string): Promise<T> {
+	const res = await api('GET', path);
+	if (!res.ok) throw new Error(`GET ${path} failed: ${res.status}`);
+	return res.json();
+}
