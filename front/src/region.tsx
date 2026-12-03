@@ -5,7 +5,9 @@ import { createRoot } from 'react-dom/client';
 import { api, getJson, SESSION } from './api.ts';
 import { authorize, exchange } from './auth.ts';
 import { historyMessages, noticeFor, sendChat, startOpening } from './chat-stream.ts';
+import { DEMO_HEATMAPS } from './globe-data.ts';
 import { mountGlobe } from './globe-view.ts';
+import { replyObjects } from './components/Answer.tsx';
 import { CandidateList, CandidateView } from './components/Candidates.tsx';
 import { Icon } from './components/Icon.tsx';
 import { Deep, type DeepState } from './components/Deep.tsx';
@@ -38,6 +40,21 @@ function credits(count: number | string): string {
 
 async function balance(): Promise<string> {
 	return (await getJson<{ balance: string }>('/api/credits/balance')).balance;
+}
+
+// The globe follows the reply as it streams: each new fly_to object moves the camera to its place, each heatmap object (its
+// grid, or one of the demo datasets) replaces the heatmap, NW corner upper left, SE lower right. Returns the objects seen.
+function follow(text: string, shown: number): number {
+	const objects = (replyObjects(text) ?? []) as Record<string, unknown>[];
+	const corner = (point: unknown) => [Number((point as { Longitude?: unknown })?.Longitude), Number((point as { Latitude?: unknown })?.Latitude)] as [number, number];
+	for (const object of objects.slice(shown)) void GLOBE?.then((globe) => {
+		const [lon, lat, scale] = [Number(object.Longitude), Number(object.Latitude), String(object.scale)];
+		if (globe !== undefined && object.type === 'fly_to' && Number.isFinite(lon) && Number.isFinite(lat) && ['continent', 'country', 'city', 'building'].includes(scale)) globe.flyTo({ lon, lat, scale: scale as 'city' });
+		const grid = Array.isArray(object.image) ? (object.image as number[][]) : DEMO_HEATMAPS[String(object.dataset)];
+		const [northWest, southEast] = [corner(object.northwest), corner(object.southeast)];
+		if (globe !== undefined && object.type === 'heatmap' && Array.isArray(grid) && [...northWest, ...southEast].every(Number.isFinite)) void globe.showHeatmap(grid, northWest, southEast);
+	});
+	return objects.length;
 }
 
 // The chat column: region and requirements, then the fuzzy and the deep search, then one candidate. #map, left of it, holds the globe.
@@ -80,8 +97,11 @@ function RegionPage() {
 		setNotice(undefined);
 		update(at, (list) => [...list, { role: 'user', text }, { role: 'assistant', text: '' }]);
 		let replied = false;
+		const reply = { text: '', shown: 0 };
 		const { stop } = await sendChat(message, (piece) => {
 			replied = true;
+			reply.text += piece;
+			reply.shown = follow(reply.text, reply.shown);
 			update(at, (list) => [...list.slice(0, -1), { role: 'assistant', text: list.at(-1)!.text + piece }]);
 		});
 		// The user's message stays; a reply that brought no text (refused for credits, failed) is dropped and its notice says why.

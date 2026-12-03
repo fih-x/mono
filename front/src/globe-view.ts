@@ -1,7 +1,10 @@
 import { BaseMapLayer } from 'globe/src/basemap.ts';
+import { flight, FLIGHT_MS, ORBIT_SPEED, type Scale } from 'globe/src/flight.ts';
 import type { Camera } from 'globe/src/geometry.ts';
+import { HeatmapLayer } from 'globe/src/heatmap.ts';
 import { HillshadeLayer } from 'globe/src/hillshade.ts';
 import { createRenderer } from 'globe/src/renderer.ts';
+import { heatmapPixels } from './globe-data.ts';
 
 // Line art on white: the globe's fill, a shade off the white background so its edge shows (RGBA).
 const [GLOBE, BACKGROUND] = [[0.97, 0.97, 0.97, 1], [1, 1, 1, 1]];
@@ -9,12 +12,19 @@ const [GLOBE, BACKGROUND] = [[0.97, 0.97, 0.97, 1], [1, 1, 1, 1]];
 // Starts the renderer on the canvas, for the globe page and the region page alike; undefined without WebGPU. Dragging
 // moves the view along the screen, middle-dragging tilts it (up to 85°, nearly parallel to the ground, up and down) and
 // turns it (left and right), the wheel (and trackpad pinch) changes the altitude, and the latitude stays within ±85°
-// because the camera frame degenerates at the poles.
+// because the camera frame degenerates at the poles. What the chat asks for: `flyTo` moves the camera to a place in a
+// short transition and, at city or building scale, then circles it until the user takes over; `showHeatmap` replaces the
+// heatmap.
 export async function mountGlobe(canvas: HTMLCanvasElement) {
 	const renderer = await createRenderer(canvas, GLOBE!, BACKGROUND!);
 	if (renderer === undefined) return undefined;
 	renderer.add(new HillshadeLayer());
 	renderer.add(new BaseMapLayer());
+	// Until the chat shows one, the heatmap is a single transparent pixel.
+	const heatmap = new HeatmapLayer({ image: await createImageBitmap(new ImageData(1, 1)), northWest: [-1, 1], southEast: [1, -1] });
+	renderer.add(heatmap);
+	const motion = { flight: undefined as { from: Camera; to: { lon: number; lat: number; scale: Scale }; start: number } | undefined, orbit: false, last: performance.now() };
+	canvas.addEventListener('pointerdown', () => Object.assign(motion, { flight: undefined, orbit: false }));
 	const camera: Camera = { lon: 10, lat: 45, altitude: 2, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 };
 	canvas.addEventListener('pointermove', (event) => {
 		if (event.buttons === 4) {
@@ -30,14 +40,26 @@ export async function mountGlobe(canvas: HTMLCanvasElement) {
 	canvas.addEventListener('mousedown', (event) => event.button === 1 && event.preventDefault());
 	canvas.addEventListener('wheel', (event) => {
 		event.preventDefault();
+		Object.assign(motion, { flight: undefined, orbit: false });
 		camera.altitude = Math.max(1e-4, Math.min(10, camera.altitude * Math.exp(event.deltaY * 0.001)));
 	}, { passive: false });
 	const frame = () => {
 		[canvas.width, canvas.height] = [canvas.clientWidth * devicePixelRatio, canvas.clientHeight * devicePixelRatio];
 		camera.aspect = canvas.width / canvas.height;
+		const now = performance.now();
+		if (motion.flight !== undefined) Object.assign(camera, flight(motion.flight.from, motion.flight.to, Math.min(1, (now - motion.flight.start) / FLIGHT_MS)));
+		if (motion.flight !== undefined && now - motion.flight.start >= FLIGHT_MS) Object.assign(motion, { flight: undefined, orbit: ['city', 'building'].includes(motion.flight.to.scale) });
+		if (motion.orbit) camera.heading += (ORBIT_SPEED * (now - motion.last)) / 1000;
+		motion.last = now;
 		renderer.draw(camera);
 		requestAnimationFrame(frame);
 	};
 	requestAnimationFrame(frame);
-	return renderer;
+	return {
+		flyTo: (to: { lon: number; lat: number; scale: Scale }) => Object.assign(motion, { flight: { from: { ...camera }, to, start: performance.now() }, orbit: false }),
+		showHeatmap: async (grid: number[][], northWest: [number, number], southEast: [number, number]) => {
+			const { width, height, data } = heatmapPixels(grid);
+			heatmap.update({ image: await createImageBitmap(new ImageData(data, width, height)), northWest, southEast });
+		},
+	};
 }

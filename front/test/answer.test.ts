@@ -37,8 +37,9 @@ test('a hostile candidate stays text: no javascript: link, no markup from a cell
 	assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), html);
 });
 
-test('unknown types show as plain text, and a reply in another shape falls back to Markdown', () => {
-	assert.equal(render('[{"type":"heatmap","image":[[0,1]]}]'), '<p class="mono">{&quot;type&quot;:&quot;heatmap&quot;,&quot;image&quot;:[[0,1]]}</p>');
+test('unknown types show as plain text, globe objects as a note, and a reply in another shape falls back to Markdown', () => {
+	assert.equal(render('[{"type":"weather","msg":"sunny"}]'), '<p class="mono">{&quot;type&quot;:&quot;weather&quot;,&quot;msg&quot;:&quot;sunny&quot;}</p>');
+	assert.equal(render('[{"type":"heatmap","image":[[0,1]]},{"type":"fly_to","Latitude":1,"Longitude":2,"scale":"city"}]'), '<p class="small muted">Shown on the globe.</p><p class="small muted">Shown on the globe.</p>');
 	assert.equal(render('**Bold** answer'), '<p><strong>Bold</strong> answer</p>');
 	assert.equal(render('[]'), '');
 });
