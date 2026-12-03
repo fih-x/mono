@@ -5,14 +5,14 @@ import type { FastifyInstance } from 'fastify';
 import { requireAccount } from './bearer.ts';
 import { selectRows, type Db } from './db.ts';
 
-const MODEL = 'claude-opus-5-5';
+const MODEL = 'claude-haiku-5-5';
 const MAX_TOKENS = 4096;
 const HISTORY_MESSAGES = 20;
-// 1 credit = $0.01 of Claude Opus 5.5 list price: $4 per million input tokens, $20 per million output tokens.
-const INPUT_CREDITS_PER_MTOK = 400;
-const OUTPUT_CREDITS_PER_MTOK = 2000;
+// 1 credit = $0.01 of Claude Haiku 5.5 list price: $0.10 per million input tokens, $0.50 per million output tokens.
+const INPUT_CREDITS_PER_MTOK = 10;
+const OUTPUT_CREDITS_PER_MTOK = 50;
 // Reserved before each reply, enough for a full history and MAX_TOKENS of output; the unused part is refunded.
-const HOLD_CREDITS = 60;
+const HOLD_CREDITS = 5;
 const RATE_LIMIT = { max: 20, timeWindow: '1 minute' };
 const SYSTEM = 'You are the assistant of a location intelligence product that combines hard data (zoning, foot traffic, climate) with fuzzy data (reviews, blogs, online sentiment) into location reports. Help the user think through site selection. Be concise.';
 const MESSAGE_BODY = { type: 'object', required: ['message'], additionalProperties: false, properties: { message: { type: 'string', minLength: 1, maxLength: 8000 } } };
@@ -45,11 +45,9 @@ export async function chatRoutes(app: FastifyInstance, { db, apiKey }: { db: Db;
 
 		reply.hijack();
 		reply.raw.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
-		const stream = client.beta.messages.stream({
+		const stream = client.messages.stream({
 			model: MODEL,
 			max_tokens: MAX_TOKENS,
-			betas: ['server-side-fallback-2026-07-01'],
-			fallbacks: 'default',
 			output_config: { effort: 'low' },
 			system: SYSTEM,
 			messages: [...messages, { role: 'user', content: message }],

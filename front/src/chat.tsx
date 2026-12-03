@@ -11,7 +11,7 @@ interface Turn {
 const BALANCE_POLL_MS = 2000;
 // A Map, not an object literal, so an unexpected stop reason cannot match an inherited key.
 const NOTICES = new Map([
-	['insufficient_credits', 'Not enough credits: each reply holds 60 until it is charged.'],
+	['insufficient_credits', 'Not enough credits: each reply holds 5 until it is charged.'],
 	['max_tokens', 'The reply was cut off at its length limit.'],
 	['refusal', 'Claude declined to answer.'],
 	['error', 'The reply failed.'],

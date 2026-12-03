@@ -66,10 +66,10 @@ test('chat streams the reply after the stored history, charges the tokens used a
 	assert.equal(response.body, 'data: "Hi"\n\nevent: done\ndata: "end_turn"\n\n');
 	assert.equal(requests[0]?.authorization, 'Bearer anthropic-key');
 	assert.deepEqual(requests[0]?.body.messages, [...HISTORY, { role: 'user', content: 'Hello' }]);
-	// 1000 input and 500 output tokens: 0.4 + 1 credits, rounded up to 2; 58 of the 60 held come back.
+	// 1000 input and 500 output tokens: 0.01 + 0.025 credits, rounded up to 1; 4 of the 5 held come back.
 	const [refund, ledger, turn] = await settled(statements);
-	assert.deepEqual(refund?.params, [58, '7']);
-	assert.deepEqual(ledger?.params.slice(0, 2), ['7', -2]);
+	assert.deepEqual(refund?.params, [4, '7']);
+	assert.deepEqual(ledger?.params.slice(0, 2), ['7', -1]);
 	assert.deepEqual(turn?.params, ['7', 'Hello', '7', 'Hi']);
 });
 
@@ -81,7 +81,7 @@ test('a reply that fails before any text refunds the whole hold and stores nothi
 	const response = await app.inject({ method: 'POST', url: '/api/chat', headers: AUTH, payload: { message: 'Hello' } });
 	assert.equal(response.body, 'event: done\ndata: "error"\n\n');
 	const [, refund, ledger] = await settled(statements);
-	assert.deepEqual(refund?.params, [60, '7']);
+	assert.deepEqual(refund?.params, [5, '7']);
 	assert.deepEqual(ledger?.params.slice(0, 2), ['7', -0]);
 	assert.equal(statements.some(({ sql }) => sql.includes('INSERT INTO chat_messages')), false);
 });
