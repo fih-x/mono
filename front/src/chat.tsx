@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, getJson } from './api.ts';
+import { cellLink, splitTables } from './chat-markdown.ts';
 import { readChat } from './chat-stream.ts';
 
 interface Turn {
@@ -31,6 +32,25 @@ function subscribe(listener: () => void) {
 	return () => BALANCE.listeners.delete(listener);
 }
 
+function Cell({ text }: { text: string }) {
+	const link = cellLink(text);
+	return link === undefined ? <>{text}</> : <a href={link.href} target="_blank" rel="noreferrer">{link.text}</a>;
+}
+
+// Markdown tables in a reply render as tables; everything else stays plain text.
+function Reply({ text }: { text: string }) {
+	return splitTables(text).map((block, index) =>
+		block.kind === 'text' ? <div key={index}>{block.text}</div> : (
+			<div key={index} className="table">
+				<table>
+					<thead><tr>{block.header.map((cell, column) => <th key={column}><Cell text={cell} /></th>)}</tr></thead>
+					<tbody>{block.rows.map((row, line) => <tr key={line}>{row.map((cell, column) => <td key={column}><Cell text={cell} /></td>)}</tr>)}</tbody>
+				</table>
+			</div>
+		),
+	);
+}
+
 function ChatPage() {
 	const balance = useSyncExternalStore(subscribe, () => BALANCE.value);
 	const [turns, setTurns] = useState(HISTORY);
@@ -57,7 +77,7 @@ function ChatPage() {
 		<>
 			<h1>Chat</h1>
 			<p>Balance: <span>{balance}</span> credits · <a href="/app/">Account</a></p>
-			<ol className="chat">{turns.map((turn, index) => <li key={index} className={turn.role}>{turn.content}</li>)}</ol>
+			<ol className="chat">{turns.map((turn, index) => <li key={index} className={turn.role}>{turn.role === 'assistant' ? <Reply text={turn.content} /> : turn.content}</li>)}</ol>
 			{notice === undefined ? null : <p className="error">{notice}</p>}
 			<form onSubmit={send}>
 				<label>Message <input name="message" maxLength={8000} required value={draft} onChange={(event) => setDraft(event.target.value)} /></label>

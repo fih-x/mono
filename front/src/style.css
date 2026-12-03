@@ -137,3 +137,21 @@ input {
 .chat .user {
 	font-weight: 600;
 }
+
+.chat .table {
+	overflow-x: auto;
+	white-space: normal;
+}
+
+.chat table {
+	border-collapse: collapse;
+	margin: 0.5rem 0;
+}
+
+.chat th,
+.chat td {
+	border: 1px solid currentColor;
+	padding: 0.25rem 0.5rem;
+	text-align: left;
+	vertical-align: top;
+}
