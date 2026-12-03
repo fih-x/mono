@@ -24,6 +24,6 @@ export function buildApp(config: Config & CreditsConfig, db: Db, logStream: { wr
 	app.register(cookie);
 	app.get('/api/health', async () => ({ ok: true }));
 	sessionRoutes(app, config.publicOrigin, db);
-	app.register(credits, { prefix: '/api/credits', db, webhookSecret: config.webhookSecret, products: config.products });
+	app.register(credits, { prefix: '/api/credits', db, publicOrigin: config.publicOrigin, webhookSecret: config.webhookSecret, products: config.products, apiBase: config.apiBase, apiKey: config.apiKey });
 	return app;
 }
