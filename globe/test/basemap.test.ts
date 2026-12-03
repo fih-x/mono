@@ -86,3 +86,14 @@ test('the whole-world tile is fetched at high priority and every other tile at l
 	await new Promise((done) => setTimeout(done, 5));
 	assert.deepEqual(Object.fromEntries(priorities), { '0/0/0': 'high', '3/4/2': 'low' });
 });
+
+test('cached tiles that come into view fade in rather than appear at once', () => {
+	Object.assign(globalThis, { fetch: () => new Promise(() => {}) });
+	const layer = new BaseMapLayer();
+	Object.assign(layer, { gpu: { device: { queue: { writeBuffer: () => {} } } } });
+	for (const key of ['0/0/0', '1/0/0', '1/1/0', '1/0/1', '1/1/1']) layer.cache.set(key, { center: [0, 0, 0], segments: key, count: 1, ready: 0 } as never);
+	const drawn: string[] = [];
+	const pass = { setPipeline: () => {}, setBindGroup: () => {}, setVertexBuffer: (_: number, key: string) => drawn.push(key), draw: () => {} } as never;
+	layer.draw(pass, { camera: { lon: 10, lat: 45, altitude: 2, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 }, zoom: 1, eye: [0, 0, 3] } as never);
+	assert.deepEqual(drawn, ['0/0/0']);
+});

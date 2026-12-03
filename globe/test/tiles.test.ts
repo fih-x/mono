@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawable, lonLatOf, stream, streamed, TileCache, tileOf, zoomFor } from '../src/tiles.ts';
+import { drawable, FADE_MS, lonLatOf, stream, streamed, TileCache, tileOf, zoomFor } from '../src/tiles.ts';
 
 test('tile coordinates match Web Mercator and invert', () => {
 	assert.deepEqual(tileOf(13.4, 52.5, 5), [17, 10]);
@@ -32,17 +32,32 @@ test('the cache evicts the least recently used tile, and streaming fetches only 
 });
 
 test('the old level of detail stays drawn until the new one covers the view, in both directions', () => {
-	const loaded = (...keys: string[]) => (key: string) => keys.includes(key);
+	// Ready long ago, so every fade has ended.
+	const loaded = (...keys: string[]) => (key: string) => (keys.includes(key) ? 0 : undefined);
 	const children = new Set(['3/2/2', '3/3/2', '3/2/3', '3/3/3']);
-	assert.deepEqual([...drawable(children, loaded('2/1/1', '3/2/2', '3/3/2'))], ['2/1/1']);
-	assert.deepEqual([...drawable(children, loaded('2/1/1', ...children))].sort(), [...children].sort());
-	assert.deepEqual([...drawable(new Set(['2/1/1']), loaded('3/2/2', '3/3/3'))].sort(), ['3/2/2', '3/3/3']);
-	assert.deepEqual([...drawable(new Set(['2/1/1']), loaded('2/1/1', '3/2/2'))], ['2/1/1']);
-	assert.deepEqual([...drawable(children, loaded('3/2/2'))], ['3/2/2']);
-	assert.deepEqual([...drawable(children, loaded())], []);
+	assert.deepEqual([...drawable(children, loaded('2/1/1', '3/2/2', '3/3/2'), FADE_MS).keys()], ['2/1/1']);
+	assert.deepEqual([...drawable(children, loaded('2/1/1', ...children), FADE_MS).keys()].sort(), [...children].sort());
+	assert.deepEqual([...drawable(new Set(['2/1/1']), loaded('3/2/2', '3/3/3'), FADE_MS).keys()].sort(), ['3/2/2', '3/3/3']);
+	assert.deepEqual([...drawable(new Set(['2/1/1']), loaded('2/1/1', '3/2/2'), FADE_MS).keys()], ['2/1/1']);
+	assert.deepEqual([...drawable(children, loaded('3/2/2'), FADE_MS).keys()], ['3/2/2']);
+	assert.deepEqual([...drawable(children, loaded(), FADE_MS).keys()], []);
 	// The nearest loaded ancestor may be several levels up; it hides the loaded neighbouring group it also covers.
-	assert.deepEqual([...drawable(children, loaded('1/0/0'))], ['1/0/0']);
-	assert.deepEqual([...drawable(new Set([...children, '3/0/2', '3/1/2', '3/0/3', '3/1/3']), loaded('1/0/0', '3/0/2', '3/1/2', '3/0/3', '3/1/3'))], ['1/0/0']);
+	assert.deepEqual([...drawable(children, loaded('1/0/0'), FADE_MS).keys()], ['1/0/0']);
+	assert.deepEqual([...drawable(new Set([...children, '3/0/2', '3/1/2', '3/0/3', '3/1/3']), loaded('1/0/0', '3/0/2', '3/1/2', '3/0/3', '3/1/3'), FADE_MS).keys()], ['1/0/0']);
+});
+
+test('a new level of detail fades in over FADE_MS while its stand-in fades out, in both directions', () => {
+	const at = (times: Record<string, number>) => (key: string) => times[key];
+	const children = new Set(['3/2/2', '3/3/2', '3/2/3', '3/3/3']);
+	const zoomIn = at({ '2/1/1': 0, '3/2/2': 100, '3/3/2': 100, '3/2/3': 100, '3/3/3': 200 });
+	assert.deepEqual(Object.fromEntries(drawable(children, zoomIn, 200)), { '2/1/1': 1 });
+	assert.deepEqual(Object.fromEntries(drawable(children, zoomIn, 200 + FADE_MS / 2)), { '2/1/1': 0.5, '3/2/2': 0.5, '3/3/2': 0.5, '3/2/3': 0.5, '3/3/3': 0.5 });
+	assert.deepEqual(Object.fromEntries(drawable(children, zoomIn, 200 + FADE_MS)), { '3/2/2': 1, '3/3/2': 1, '3/2/3': 1, '3/3/3': 1 });
+	const zoomOut = at({ '2/1/1': 300, '3/2/2': 0, '3/3/3': 0 });
+	assert.deepEqual(Object.fromEntries(drawable(new Set(['2/1/1']), zoomOut, 300)), { '3/2/2': 1, '3/3/3': 1 });
+	assert.deepEqual(Object.fromEntries(drawable(new Set(['0/0/0']), at({ '0/0/0': 300, '1/0/0': 0 }), 300)), { '1/0/0': 1 });
+	assert.deepEqual(Object.fromEntries(drawable(new Set(['2/1/1']), zoomOut, 300 + FADE_MS / 2)), { '2/1/1': 0.5, '3/2/2': 0.5, '3/3/3': 0.5 });
+	assert.deepEqual(Object.fromEntries(drawable(new Set(['2/1/1']), zoomOut, 300 + FADE_MS)), { '2/1/1': 1 });
 });
 
 test('streaming keeps the whole-world tile and the loading ancestors of visible tiles, and drops other loads', () => {
