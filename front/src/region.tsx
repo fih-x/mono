@@ -1,8 +1,13 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { CandidateList, CandidateView, type Candidate } from './components/Candidates.tsx';
 
 // Steps after the inputs, in order: each keeps its own results, and the chat writes into the latest one.
 const SEARCHES = [{ id: 'fuzzy', title: 'fuzzy search' }, { id: 'hard', title: 'hard search' }];
+// Found by the search once its API exists; until then there are none to pick.
+const CANDIDATES: Candidate[] = [];
+const OVERLAY = document.querySelector('#overlay')!;
 
 function Search({ id, title, messages, children }: { id: string; title: string; messages: string[]; children?: ReactNode }) {
 	return (
@@ -19,6 +24,7 @@ function RegionPage() {
 	const [files, setFiles] = useState<File[]>([]);
 	const [searches, setSearches] = useState(0);
 	const [messages, setMessages] = useState<string[][]>(SEARCHES.map(() => []));
+	const [selected, setSelected] = useState<Candidate>();
 	function next(event: FormEvent) {
 		event.preventDefault();
 		setSearches(Math.max(searches, 1));
@@ -64,6 +70,12 @@ function RegionPage() {
 					))}
 				</nav>
 			) : null}
+			{createPortal(
+				selected !== undefined
+					? <CandidateView candidate={selected} candidates={CANDIDATES} onSelect={setSelected} onClose={() => setSelected(undefined)} />
+					: searches > 0 && CANDIDATES.length > 0 ? <CandidateList candidates={CANDIDATES} onSelect={setSelected} /> : null,
+				OVERLAY,
+			)}
 		</>
 	);
 }
