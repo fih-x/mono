@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { requireAccount } from './bearer.ts';
+import { accessTokenOnly, requireAccount } from './bearer.ts';
 import type { Db } from './db.ts';
 import { COOKIE_OPTIONS, SESSION_COOKIE } from './session.ts';
 
@@ -40,7 +40,7 @@ export async function accountRoutes(app: FastifyInstance, { db }: { db: Db }) {
 	});
 
 	// Deletion needs a recent real sign-in; CASCADE removes every row that belongs to the account.
-	app.delete('/', async (request, reply) => {
+	app.delete('/', { preHandler: accessTokenOnly }, async (request, reply) => {
 		if (!(Date.now() - Date.parse(String(iso(request.authTime))) <= REAUTH_MS)) return reply.code(403).send({ error: 'reauth_required' });
 		const outcome = await db([{ sql: 'DELETE FROM accounts WHERE id = ?', params: [request.accountId] }]);
 		if (!outcome.ok) throw new Error(`account delete rejected: ${outcome.code}`);
