@@ -18,7 +18,7 @@ const BODY_LIMIT = 16 * 1024;
 export function buildApp(config: Config, db: Db, logStream: { write(line: string): void }) {
 	const app = Fastify({
 		bodyLimit: BODY_LIMIT,
-		trustProxy: '127.0.0.1',
+		trustProxy: config.trustProxy,
 		logger: {
 			stream: logStream,
 			serializers: {

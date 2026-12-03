@@ -4,6 +4,8 @@ import type { ProviderName } from './providers.ts';
 export type Config = {
 	port: number;
 	publicOrigin: string;
+	// The address or CIDR of back, the only proxy whose X-Forwarded-For is believed.
+	trustProxy: string;
 	databaseUrl: string;
 	databaseToken: string;
 	providers: Record<ProviderName, { clientId: string; clientSecret: string }>;
@@ -20,6 +22,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
 	return {
 		port: Number(required(env, 'API_PORT')),
 		publicOrigin: required(env, 'PUBLIC_ORIGIN'),
+		trustProxy: required(env, 'TRUST_PROXY'),
 		databaseUrl: required(env, 'DATABASE_URL'),
 		databaseToken: readFileSync(required(env, 'DATABASE_TOKEN_FILE'), 'utf8').trim(),
 		providers: {
