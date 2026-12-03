@@ -6,7 +6,7 @@ import { serveStatic } from './static.ts';
 const LANDING_ROOT = resolve(import.meta.dirname, '../../landing/dist');
 const FRONT_ROOT = resolve(import.meta.dirname, '../../front/dist');
 const SECURITY_HEADERS = {
-	'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+	'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
 	'X-Content-Type-Options': 'nosniff',
 	'Referrer-Policy': 'strict-origin-when-cross-origin',
 	'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
