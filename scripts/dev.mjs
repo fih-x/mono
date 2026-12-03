@@ -1,9 +1,14 @@
-// `pnpm run dev`: provisions and migrates the compose MySQL, runs database, api and back under `node --watch`, and rebuilds
-// front and landing on change, with prefixed logs. Settings come from .env (see .env.example); every secret is a file in KEYS_DIR.
+// `pnpm run dev`: starts the compose MySQL, provisions and migrates it, runs database, api and back under `node --watch`, and
+// rebuilds front and landing on change, with prefixed logs. Settings come from .env (see .env.example); every secret is a file in KEYS_DIR.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, watch, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+if (!existsSync('.env')) {
+	console.error('Missing .env: cp .env.example .env, then fill it in');
+	process.exit(1);
+}
+process.loadEnvFile('.env');
 const required = (name) => process.env[name] || (console.error(`${name} is required in .env`), process.exit(1));
 const KEYS = resolve(required('KEYS_DIR'));
 const KEY_FILES = ['mysql-root-password', 'mysql-migrate-password', 'mysql-app-password', 'database-token', 'google-client-id', 'google-client-secret', 'creem-test-api-key', 'creem-test-webhook-secret', 'anthropic-api-key', 'keenable-api-key'];
@@ -20,11 +25,9 @@ const MYSQL = { MYSQL_HOST: '127.0.0.1', MYSQL_PORT: required('MYSQL_PORT'), MYS
 const inMysql = (...args) => spawnSync('docker', ['compose', 'exec', '-T', 'mysql', ...args], { encoding: 'utf8' });
 const pnpm = (workspace, script, env) => spawnSync('pnpm', ['--filter', workspace, '--silent', 'run', script], { stdio: 'inherit', env: { ...process.env, ...MYSQL, ...env } }).status === 0 || process.exit(1);
 
-// Wait for MySQL on TCP, then pin its RSA public key, which database/ needs for password auth without TLS.
-for (let attempt = 0; inMysql('mysqladmin', 'ping', '-h127.0.0.1', '--silent').status !== 0; attempt++) {
-	if (attempt === 60) throw new Error('MySQL is not up: run `docker compose -f docker-compose.yml -f compose.dev.yml up -d mysql`');
-	await new Promise((done) => setTimeout(done, 1000));
-}
+// Start MySQL (published on 127.0.0.1:MYSQL_PORT) and wait until healthy, then pin its RSA public key, which database/ needs for
+// password auth without TLS. Ctrl-C stops the node services; MySQL keeps running.
+spawnSync('docker', ['compose', '-f', 'docker-compose.yml', '-f', 'compose.dev.yml', 'up', '-d', '--wait', 'mysql'], { stdio: 'inherit' }).status === 0 || process.exit(1);
 mkdirSync('.dev', { recursive: true });
 writeFileSync(MYSQL.MYSQL_PUBLIC_KEY_FILE, inMysql('cat', '/var/lib/mysql/public_key.pem').stdout);
 pnpm('database', 'provision', { MYSQL_USER: 'root', MYSQL_PASSWORD_FILE: key('mysql-root-password'), MYSQL_MIGRATE_PASSWORD_FILE: key('mysql-migrate-password'), MYSQL_APP_PASSWORD_FILE: key('mysql-app-password') });
