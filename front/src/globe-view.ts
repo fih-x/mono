@@ -3,8 +3,10 @@ import { flight, FLIGHT_MS, ORBIT_SPEED, type Scale } from 'globe/src/flight.ts'
 import type { Camera } from 'globe/src/geometry.ts';
 import { HeatmapLayer } from 'globe/src/heatmap.ts';
 import { HillshadeLayer } from 'globe/src/hillshade.ts';
+import { pick } from 'globe/src/pick.ts';
+import { PinsLayer } from 'globe/src/pins.ts';
 import { createRenderer } from 'globe/src/renderer.ts';
-import { heatmapPixels } from './globe-data.ts';
+import { heatmapPixels, type Place } from './globe-data.ts';
 
 // Line art on white: the globe's fill, a shade off the white background so its edge shows (RGBA).
 const [GLOBE, BACKGROUND] = [[0.97, 0.97, 0.97, 1], [1, 1, 1, 1]];
@@ -24,7 +26,19 @@ export async function mountGlobe(canvas: HTMLCanvasElement) {
 	const heatmap = new HeatmapLayer({ image: await createImageBitmap(new ImageData(1, 1)), northWest: [-1, 1], southEast: [1, -1] });
 	renderer.add(heatmap);
 	const motion = { flight: undefined as { from: Camera; to: { lon: number; lat: number; scale: Scale }; start: number } | undefined, orbit: false, last: performance.now() };
-	canvas.addEventListener('pointerdown', () => Object.assign(motion, { flight: undefined, orbit: false }));
+	// The chat's places as pins; a click (a press that did not drag) on one hands it and its spot to `chosen`.
+	const pins = new PinsLayer<Place>(() => ({ color: [0.85, 0.15, 0.1, 1], radius: 6 }));
+	renderer.add(pins);
+	const shown = { places: [] as Place[], chosen: (_place: Place | undefined, _x: number, _y: number) => {}, down: [0, 0] };
+	canvas.addEventListener('pointerdown', (event) => {
+		Object.assign(motion, { flight: undefined, orbit: false });
+		shown.down = [event.offsetX, event.offsetY];
+	});
+	canvas.addEventListener('click', (event) => {
+		if (Math.hypot(event.offsetX - shown.down[0]!, event.offsetY - shown.down[1]!) > 4) return;
+		const index = pick(camera, shown.places, event.offsetX, event.offsetY, canvas.clientWidth, canvas.clientHeight, 12);
+		shown.chosen(index === undefined ? undefined : shown.places[index], event.offsetX, event.offsetY);
+	});
 	const camera: Camera = { lon: 10, lat: 45, altitude: 2, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 };
 	canvas.addEventListener('pointermove', (event) => {
 		if (event.buttons === 4) {
@@ -57,6 +71,12 @@ export async function mountGlobe(canvas: HTMLCanvasElement) {
 	requestAnimationFrame(frame);
 	return {
 		flyTo: (to: { lon: number; lat: number; scale: Scale }) => Object.assign(motion, { flight: { from: { ...camera }, to, start: performance.now() }, orbit: false }),
+		// Replaces the pins with `places`; `chosen` gets the clicked one (undefined for a click beside every pin).
+		showPins: (places: Place[], chosen: (place: Place | undefined, x: number, y: number) => void) => {
+			pins.remove(shown.places.map((_, index) => String(index)));
+			pins.upsert(places.map((place, index) => ({ id: String(index), geometry: { type: 'point' as const, lon: place.lon, lat: place.lat }, attributes: place })));
+			Object.assign(shown, { places, chosen });
+		},
 		showHeatmap: async (grid: number[][], northWest: [number, number], southEast: [number, number]) => {
 			const { width, height, data } = heatmapPixels(grid);
 			heatmap.update({ image: await createImageBitmap(new ImageData(data, width, height)), northWest, southEast });

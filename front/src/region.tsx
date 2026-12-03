@@ -5,10 +5,11 @@ import { createRoot } from 'react-dom/client';
 import { api, getJson, SESSION } from './api.ts';
 import { authorize, exchange } from './auth.ts';
 import { historyMessages, noticeFor, sendChat, startOpening } from './chat-stream.ts';
-import { DEMO_HEATMAPS } from './globe-data.ts';
+import { boundsView, DEMO_HEATMAPS, placesOf, type Place } from './globe-data.ts';
 import { mountGlobe } from './globe-view.ts';
 import { replyObjects } from './components/Answer.tsx';
 import { CandidateList, CandidateView } from './components/Candidates.tsx';
+import { PinCard } from './components/PinCard.tsx';
 import { Icon } from './components/Icon.tsx';
 import { Deep, type DeepState } from './components/Deep.tsx';
 import { Fuzzy, type FuzzyState } from './components/Fuzzy.tsx';
@@ -54,7 +55,22 @@ function follow(text: string, shown: number): number {
 		const [northWest, southEast] = [corner(object.northwest), corner(object.southeast)];
 		if (globe !== undefined && object.type === 'heatmap' && Array.isArray(grid) && [...northWest, ...southEast].every(Number.isFinite)) void globe.showHeatmap(grid, northWest, southEast);
 	});
+	// The reply's places become the pins as they stream in; a clicked pin opens its card beside it.
+	const places = placesOf(objects);
+	if (places.length > placesOf(objects.slice(0, shown)).length) void GLOBE?.then((globe) => globe?.showPins(places, card));
 	return objects.length;
+}
+
+// A reply with places but no fly_to of its own ends with the globe showing all of them.
+function frame(text: string) {
+	const objects = (replyObjects(text) ?? []) as Record<string, unknown>[];
+	const places = placesOf(objects);
+	if (places.length > 0 && !objects.some((object) => object.type === 'fly_to')) void GLOBE?.then((globe) => globe?.flyTo(boundsView(places)));
+}
+
+// The card of a clicked pin, beside it on the globe; a click beside every pin closes it.
+function card(place: Place | undefined, x: number, y: number) {
+	CARD.render(place === undefined ? null : <PinCard fields={place.fields} x={x} y={y} onClose={() => CARD.render(null)} />);
 }
 
 // The chat column: region and requirements, then the fuzzy and the deep search, then one candidate. #map, left of it, holds the globe.
@@ -104,6 +120,7 @@ function RegionPage() {
 			reply.shown = follow(reply.text, reply.shown);
 			update(at, (list) => [...list.slice(0, -1), { role: 'assistant', text: list.at(-1)!.text + piece }]);
 		});
+		frame(reply.text);
 		// The user's message stays; a reply that brought no text (refused for credits, failed) is dropped and its notice says why.
 		if (!replied) update(at, (list) => list.slice(0, -1));
 		setNotice(noticeFor(stop, replied));
@@ -273,3 +290,4 @@ if (SIGNED_IN) createRoot(document.querySelector('#root')!).render(<RegionPage /
 const MAP = document.querySelector('#map')!;
 const GLOBE = SIGNED_IN ? mountGlobe(MAP.appendChild(document.createElement('canvas'))) : undefined;
 void GLOBE?.then((renderer) => renderer === undefined && (MAP.textContent = 'This globe needs a browser with WebGPU.'));
+const CARD = createRoot(MAP.appendChild(document.createElement('div')));
