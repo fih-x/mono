@@ -5,10 +5,10 @@ import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { getJson, SESSION } from './api.ts';
 import { authorize, exchange } from './auth.ts';
-import { historyMessages, NOTICES, sendChat } from './chat-stream.ts';
+import { historyMessages, noticeFor, sendChat } from './chat-stream.ts';
 import { CandidateList, CandidateView } from './components/Candidates.tsx';
 import { Icon } from './components/Icon.tsx';
-import { Facts, Stage, Thread } from './components/Primitives.tsx';
+import { ChatStatus, Facts, Stage, Thread } from './components/Primitives.tsx';
 import type { Attachment, Candidate, Message, SearchData } from './search.ts';
 
 // What the search found: nothing until the search API (/api/search, /api/reports) is wired here. The stages say so instead of
@@ -59,10 +59,14 @@ function RegionPage() {
 		setPending(true);
 		setNotice(undefined);
 		update(at, (list) => [...list, { role: 'user', text }, { role: 'assistant', text: '' }]);
-		const { accepted, stop } = await sendChat(message, (piece) => update(at, (list) => [...list.slice(0, -1), { role: 'assistant', text: list.at(-1)!.text + piece }]));
-		// A refused message is stored nowhere, so its turns go away again.
-		if (!accepted) update(at, (list) => list.slice(0, -2));
-		setNotice(NOTICES.get(stop));
+		let replied = false;
+		const { stop } = await sendChat(message, (piece) => {
+			replied = true;
+			update(at, (list) => [...list.slice(0, -1), { role: 'assistant', text: list.at(-1)!.text + piece }]);
+		});
+		// The user's message stays; a reply that brought no text (refused for credits, failed) is dropped and its notice says why.
+		if (!replied) update(at, (list) => list.slice(0, -1));
+		setNotice(noticeFor(stop, replied));
 		setPending(false);
 	}
 	function thread(index: number) {
@@ -156,6 +160,7 @@ function RegionPage() {
 				)}
 			</div>
 			<footer className="footer">
+				<ChatStatus notice={notice} />
 				<form className="composer" onSubmit={send}>
 					{context.length > 0 ? (
 						<ul className="context" aria-label="context for the chat">

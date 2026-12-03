@@ -26,6 +26,11 @@ export async function readChat(body: ReadableStream<BufferSource>, onText: (text
 	return stop;
 }
 
+// The notice after a send: the stop reason's, or a failure when no reply text came back, so no send ends in silence.
+export function noticeFor(stop: string, replied: boolean): string | undefined {
+	return NOTICES.get(stop) ?? (replied ? undefined : NOTICES.get('error'));
+}
+
 // Sends one message and streams the reply into onText. Resolves to the stop reason, and whether api took the message: a refused
 // one (402 for too few credits, else error) is stored nowhere.
 export async function sendChat(message: string, onText: (text: string) => void): Promise<{ accepted: boolean; stop: string }> {

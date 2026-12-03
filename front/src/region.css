@@ -519,6 +519,10 @@ main {
 	background: var(--muted);
 }
 
+.notice {
+	color: #b42318;
+}
+
 .footer {
 	display: flex;
 	flex: none;
