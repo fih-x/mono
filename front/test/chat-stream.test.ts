@@ -43,11 +43,16 @@ test('a refused or failed send of the region page always ends in a visible notic
 	assert.deepEqual(sent, [{ message: 'Region: give cookie\r\n\n\nhello' }, { message: 'Region: give cookie\r\n\n\nhello' }]);
 	assert.equal(noticeFor(refused.stop, false), NOTICES.get('insufficient_credits'));
 	assert.equal(noticeFor(broken.stop, false), NOTICES.get('error'));
-	assert.equal(renderToStaticMarkup(createElement(ChatStatus, { notice: noticeFor(refused.stop, false) })), `<p class="notice" role="alert">${NOTICES.get('insufficient_credits')}</p>`);
+	assert.equal(renderToStaticMarkup(createElement(ChatStatus, { waiting: false, notice: noticeFor(refused.stop, false) })), `<p class="notice" role="alert">${NOTICES.get('insufficient_credits')}</p>`);
 });
 
 test('a reply that ends normally without any text still gets a notice; one with text gets none', () => {
 	assert.equal(noticeFor('end_turn', false), NOTICES.get('error'));
 	assert.equal(noticeFor('end_turn', true), undefined);
 	assert.equal(noticeFor('max_tokens', true), NOTICES.get('max_tokens'));
+});
+
+test('while a reply has no text yet the region chat shows the spinner, not a notice', () => {
+	assert.equal(renderToStaticMarkup(createElement(ChatStatus, { waiting: true, notice: undefined })), '<p class="waiting" role="status"><span class="spinner" aria-hidden="true"></span> Waiting for Claude…</p>');
+	assert.equal(renderToStaticMarkup(createElement(ChatStatus, { waiting: false, notice: undefined })), '');
 });

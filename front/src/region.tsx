@@ -40,7 +40,8 @@ function RegionPage() {
 	const [selected, setSelected] = useState<Candidate>();
 	// Passages marked in candidate reports, for the chat to send along; each stays until removed.
 	const [context, setContext] = useState<{ candidate: string; text: string }[]>([]);
-	const [pending, setPending] = useState(false);
+	// The stage whose message waits for its reply, if any.
+	const [pending, setPending] = useState<number>();
 	const [notice, setNotice] = useState<string>();
 	const current = selected === undefined ? stage : 3;
 	const total = DATA.fuzzy.sources.filter((source) => sources.includes(source.id)).reduce((sum, source) => sum + source.price, 0);
@@ -56,7 +57,7 @@ function RegionPage() {
 		const [at, text] = [current, input.value];
 		const message = messages.every((list) => list.every((turn) => turn.role !== 'user')) && region !== '' ? `Region: ${region}\n\n${text}` : text;
 		input.value = '';
-		setPending(true);
+		setPending(at);
 		setNotice(undefined);
 		update(at, (list) => [...list, { role: 'user', text }, { role: 'assistant', text: '' }]);
 		let replied = false;
@@ -67,7 +68,7 @@ function RegionPage() {
 		// The user's message stays; a reply that brought no text (refused for credits, failed) is dropped and its notice says why.
 		if (!replied) update(at, (list) => list.slice(0, -1));
 		setNotice(noticeFor(stop, replied));
-		setPending(false);
+		setPending(undefined);
 	}
 	function thread(index: number) {
 		return <Thread messages={messages[index]!} files={files[index]!} onRemoveFile={(at) => setFiles(files.map((list, other) => other === index ? list.filter((_, file) => file !== at) : list))} />;
@@ -160,7 +161,7 @@ function RegionPage() {
 				)}
 			</div>
 			<footer className="footer">
-				<ChatStatus notice={notice} />
+				<ChatStatus waiting={pending !== undefined && messages[pending]!.at(-1)!.text === ''} notice={notice} />
 				<form className="composer" onSubmit={send}>
 					{context.length > 0 ? (
 						<ul className="context" aria-label="context for the chat">
@@ -180,7 +181,7 @@ function RegionPage() {
 							<input type="file" accept=".pdf,.txt,text/plain,application/pdf" multiple onChange={(event) => setFiles(files.map((list, index) => index === current ? [...list, ...event.target.files!] : list))} />
 						</label>
 						<span className="mono muted">text or pdf</span>
-						<button className="button primary sm" disabled={pending}>{pending ? 'Waiting for Claude…' : <>Send <Icon name="arrow-right" /></>}</button>
+						<button className="button primary sm" disabled={pending !== undefined}>{pending !== undefined ? 'Waiting for Claude…' : <>Send <Icon name="arrow-right" /></>}</button>
 					</div>
 				</form>
 				<div className="next"><span className="mono muted">{next.hint}</span>{next.action}</div>
