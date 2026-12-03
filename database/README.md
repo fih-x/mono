@@ -14,5 +14,6 @@ docker run -d --name <name> -p 127.0.0.1:<port>:3306 \
 
 Secrets are passed as file paths (`*_FILE`); trailing whitespace is stripped. `MYSQL_PUBLIC_KEY_FILE` pins the server's RSA key for password auth without TLS: `docker cp <name>:/var/lib/mysql/public_key.pem <path>`.
 
+- `npm run provision -w database`: `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_PUBLIC_KEY_FILE`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD_FILE` (root), `MYSQL_MIGRATE_PASSWORD_FILE`, `MYSQL_APP_PASSWORD_FILE`. Creates the database, `mono_migrate` (all privileges on it, may grant) and `mono_app` (privileges only from per-table grants in migrations).
 - `npm run migrate -w database`: `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_PUBLIC_KEY_FILE`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD_FILE` (migrate user).
-- `npm test -w database`: `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_PUBLIC_KEY_FILE`, `MYSQL_USER`, `MYSQL_PASSWORD_FILE` (root). Each test file creates and drops its own `mono_test_<pid>` schema.
+- `npm test -w database`: the provision variables except `MYSQL_DATABASE`. Each test file creates and drops its own `mono_test_<pid>` schema.
