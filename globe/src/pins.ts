@@ -14,8 +14,11 @@ const STRIDE = 11;
 const PINS_WGSL = /* wgsl */ `${FRAME_WGSL}
 struct Pin { @builtin(position) position: vec4f, @location(0) color: vec4f, @location(1) corner: vec2f }
 @vertex fn pinVertex(@builtin(vertex_index) i: u32, @location(0) high: vec3f, @location(1) low: vec3f, @location(2) color: vec4f, @location(3) radius: f32) -> Pin {
-	let clip = frame.viewProj * vec4f((high - frame.eyeHigh.xyz) + (low - frame.eyeLow.xyz), 1.0);
+	let relative = (high - frame.eyeHigh.xyz) + (low - frame.eyeLow.xyz);
 	let corner = vec2f(f32(i & 1u), f32(i >> 1u)) * 2.0 - 1.0;
+	// A pin on the far side faces away from the eye and is dropped; a visible one is drawn over the surface it stands on.
+	if (dot(high + low, relative) >= 0.0) { return Pin(vec4f(2.0, 2.0, 2.0, 1.0), color, corner); }
+	let clip = frame.viewProj * vec4f(relative, 1.0);
 	return Pin(vec4f(clip.xy + corner * radius * 2.0 / frame.viewport.xy * clip.w, clip.zw), color, corner);
 }
 @fragment fn pinFragment(in: Pin) -> @location(0) vec4f {
@@ -24,8 +27,8 @@ struct Pin { @builtin(position) position: vec4f, @location(0) color: vec4f, @loc
 	return vec4f(in.color.rgb, in.color.a * (1.0 - smoothstep(0.8, 1.0, distance)));
 }`;
 
-// Individual location pins: round screen-space markers of a constant pixel size, one instance per feature, hidden behind
-// the globe by its depth.
+// Individual location pins: round screen-space markers of a constant pixel size, one instance per feature; pins on the far
+// side of the globe are dropped, the others drawn whole over the surface (a depth test at surface depth would clip them).
 export class PinsLayer<A> extends FeatureLayer<A> {
 	private readonly style: (attributes: A) => PinStyle;
 	private pipeline!: GPURenderPipeline;
@@ -48,7 +51,7 @@ export class PinsLayer<A> extends FeatureLayer<A> {
 			vertex: { module, buffers: [{ arrayStride: STRIDE * 4, stepMode: 'instance', attributes }] },
 			fragment: { module, targets: [{ format: gpu.format, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } }] },
 			primitive: { topology: 'triangle-strip' },
-			depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'less' },
+			depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'always' },
 		});
 		this.group = gpu.device.createBindGroup({ layout: this.pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: gpu.frame } }] });
 	}
