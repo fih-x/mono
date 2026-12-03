@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Attachment, Fact, Message } from '../search.ts';
 import { Icon } from './Icon.tsx';
+import { Reply } from './Reply.tsx';
 
 // Label and value rows, as in the parsed requirements, the deep search cards and the report table.
 export function Facts({ facts }: { facts: Fact[] }) {
@@ -25,11 +26,11 @@ function size(bytes: number): string {
 	return bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`;
 }
 
-// The chat of a stage: the assistant in plain text, the user in bubbles, their files as chips.
+// The chat of a stage: the assistant's Markdown replies, the user in bubbles, their files as chips.
 export function Thread({ messages, files, onRemoveFile }: { messages: Message[]; files: Attachment[]; onRemoveFile: (index: number) => void }) {
 	return (
 		<>
-			{messages.map((message, index) => <p key={index} className={message.role === 'user' ? 'bubble' : undefined}>{message.text}</p>)}
+			{messages.map((message, index) => (message.role === 'user' ? <p key={index} className="bubble">{message.text}</p> : <div key={index} className="reply"><Reply text={message.text} /></div>))}
 			{files.length > 0 ? (
 				<ul className="files">
 					{files.map((file, index) => (

@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, getJson } from './api.ts';
-import { readChat } from './chat-stream.ts';
+import { NOTICES, readChat } from './chat-stream.ts';
 import { Reply } from './components/Reply.tsx';
 
 interface Turn {
@@ -10,13 +10,6 @@ interface Turn {
 }
 
 const BALANCE_POLL_MS = 2000;
-// A Map, not an object literal, so an unexpected stop reason cannot match an inherited key.
-const NOTICES = new Map([
-	['insufficient_credits', 'Not enough credits: each reply holds 20 until it is charged.'],
-	['max_tokens', 'The reply was cut off at its length limit.'],
-	['refusal', 'Claude declined to answer.'],
-	['error', 'The reply failed.'],
-]);
 
 // Every visit starts a new conversation: the stored history is cleared before React mounts, so what Claude remembers matches the blank page.
 if (!(await api('DELETE', '/api/chat')).ok) throw new Error('Chat history could not be cleared');

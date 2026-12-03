@@ -3,8 +3,9 @@ import { Input } from '@base-ui/react/input';
 import { useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { SESSION } from './api.ts';
+import { api, SESSION } from './api.ts';
 import { authorize, exchange } from './auth.ts';
+import { NOTICES, sendChat } from './chat-stream.ts';
 import { CandidateList, CandidateView } from './components/Candidates.tsx';
 import { Icon } from './components/Icon.tsx';
 import { Facts, Stage, Thread } from './components/Primitives.tsx';
@@ -33,14 +34,30 @@ function RegionPage() {
 	const [selected, setSelected] = useState<Candidate>();
 	// Passages marked in candidate reports, for the chat to send along; each stays until removed.
 	const [context, setContext] = useState<{ candidate: string; text: string }[]>([]);
+	const [pending, setPending] = useState(false);
+	const [notice, setNotice] = useState(CLEARED ? undefined : 'The earlier chat could not be cleared: Claude may still remember it.');
 	const current = selected === undefined ? stage : 3;
 	const total = DATA.fuzzy.sources.filter((source) => sources.includes(source.id)).reduce((sum, source) => sum + source.price, 0);
 	const told = messages[0]!.length + files[0]!.length > 0;
-	function send(event: FormEvent<HTMLFormElement>) {
+	// Edits the chat of one stage; replies keep streaming into the stage they were asked in.
+	function update(at: number, edit: (list: Message[]) => Message[]) {
+		setMessages((all) => all.map((list, index) => (index === at ? edit(list) : list)));
+	}
+	// Sends to Claude through /api/chat (one conversation across the stages); the first message carries the region.
+	async function send(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const input = event.currentTarget.elements.namedItem('message') as HTMLTextAreaElement;
-		setMessages(messages.map((list, index) => index === current ? [...list, { role: 'user', text: input.value }] : list));
+		const [at, text] = [current, input.value];
+		const message = messages.every((list) => list.length === 0) && region !== '' ? `Region: ${region}\n\n${text}` : text;
 		input.value = '';
+		setPending(true);
+		setNotice(undefined);
+		update(at, (list) => [...list, { role: 'user', text }, { role: 'assistant', text: '' }]);
+		const { accepted, stop } = await sendChat(message, (piece) => update(at, (list) => [...list.slice(0, -1), { role: 'assistant', text: list.at(-1)!.text + piece }]));
+		// A refused message is stored nowhere, so its turns go away again.
+		if (!accepted) update(at, (list) => list.slice(0, -2));
+		setNotice(NOTICES.get(stop));
+		setPending(false);
 	}
 	function thread(index: number) {
 		return <Thread messages={messages[index]!} files={files[index]!} onRemoveFile={(at) => setFiles(files.map((list, other) => other === index ? list.filter((_, file) => file !== at) : list))} />;
@@ -152,7 +169,7 @@ function RegionPage() {
 							<input type="file" accept=".pdf,.txt,text/plain,application/pdf" multiple onChange={(event) => setFiles(files.map((list, index) => index === current ? [...list, ...event.target.files!] : list))} />
 						</label>
 						<span className="mono muted">text or pdf</span>
-						<button className="button primary sm">Send <Icon name="arrow-right" /></button>
+						<button className="button primary sm" disabled={pending}>{pending ? 'Waiting for Claude…' : <>Send <Icon name="arrow-right" /></>}</button>
 					</div>
 				</form>
 				<div className="next"><span className="mono muted">{next.hint}</span>{next.action}</div>
@@ -175,7 +192,9 @@ function RegionPage() {
 
 // Signed in only: without an authorization code the page goes to authorize, which comes back here with one; the region from
 // the landing prompt rides along in the address.
-if (new URLSearchParams(location.search).has('code')) {
-	SESSION.token = await exchange();
-	createRoot(document.querySelector('#root')!).render(<RegionPage />);
-} else await authorize(undefined, location.pathname + location.search);
+const SIGNED_IN = new URLSearchParams(location.search).has('code');
+if (SIGNED_IN) SESSION.token = await exchange();
+else await authorize(undefined, location.pathname + location.search);
+// Like the chat page, every visit starts a new conversation with Claude.
+const CLEARED = SIGNED_IN && (await api('DELETE', '/api/chat')).ok;
+if (SIGNED_IN) createRoot(document.querySelector('#root')!).render(<RegionPage />);

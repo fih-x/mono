@@ -1,3 +1,13 @@
+import { api } from './api.ts';
+
+// A Map, not an object literal, so an unexpected stop reason cannot match an inherited key.
+export const NOTICES = new Map([
+	['insufficient_credits', 'Not enough credits: each reply holds 20 until it is charged.'],
+	['max_tokens', 'The reply was cut off at its length limit.'],
+	['refusal', 'Claude declined to answer.'],
+	['error', 'The reply failed.'],
+]);
+
 // Reads api's chat stream: each `data:` event is a piece of reply text, the closing `done` event carries the stop reason.
 export async function readChat(body: ReadableStream<BufferSource>, onText: (text: string) => void): Promise<string> {
 	const reader = body.pipeThrough(new TextDecoderStream()).getReader();
@@ -13,4 +23,12 @@ export async function readChat(body: ReadableStream<BufferSource>, onText: (text
 		}
 	}
 	return stop;
+}
+
+// Sends one message and streams the reply into onText. Resolves to the stop reason, and whether api took the message: a refused
+// one (402 for too few credits, else error) is stored nowhere.
+export async function sendChat(message: string, onText: (text: string) => void): Promise<{ accepted: boolean; stop: string }> {
+	const res = await api('POST', '/api/chat', { message });
+	if (!res.ok) return { accepted: false, stop: res.status === 402 ? 'insufficient_credits' : 'error' };
+	return { accepted: true, stop: await readChat(res.body!, onText) };
 }
