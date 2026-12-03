@@ -1,3 +1,4 @@
+import { rename } from './actions.ts';
 import { api, SESSION } from './api.ts';
 import { exchange } from './auth.ts';
 import { renderCredits } from './credits.ts';
@@ -20,3 +21,9 @@ for (const identity of account.identities) {
 	item.textContent = `${identity.provider}, linked ${new Date(identity.createdAt).toLocaleDateString()}`;
 	document.querySelector('#identities')!.append(item);
 }
+const nameInput = document.querySelector<HTMLInputElement>('#edit input')!;
+nameInput.value = account.name ?? '';
+document.querySelector('#edit')!.addEventListener('submit', async (event) => {
+	event.preventDefault();
+	await rename(nameInput.value, document.querySelector('#name')!);
+});
