@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { globeFrames } from '../src/globe.ts';
 
 const HTML = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
 
@@ -8,4 +9,11 @@ test('the built page keeps the product name token and the CTAs, and runs no scri
 	assert.ok(HTML.includes('<title>{{PRODUCT_NAME}}</title>'));
 	for (const href of ['/app/sign-in', '/app/sign-up']) assert.ok(HTML.includes(`href="${href}"`), href);
 	assert.doesNotMatch(HTML, /<script|\sstyle=|\son\w+=/i);
+});
+
+test('the globe has 48 frames of 21 rows by 35 columns', () => {
+	const frames = globeFrames();
+	assert.equal(frames.length, 48);
+	for (const frame of frames) assert.deepEqual(frame.split('\n').map((line) => line.length), Array(21).fill(35));
+	assert.ok(HTML.includes('<div class="globe" aria-hidden="true"><pre>'));
 });
