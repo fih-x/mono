@@ -138,3 +138,38 @@ nav a {
 	white-space: pre-wrap;
 	font: inherit;
 }
+
+body.globe {
+	height: 100vh;
+	padding: 0;
+	overflow: hidden;
+	background: #020304;
+	color: #c9ced8;
+}
+
+.globe canvas {
+	display: block;
+	width: 100vw;
+	height: 100vh;
+	touch-action: none;
+}
+
+.globe footer {
+	position: fixed;
+	right: 0;
+	bottom: 0;
+	padding: 0.25rem 0.5rem;
+	font-size: 0.75rem;
+}
+
+.globe footer a {
+	color: inherit;
+}
+
+.globe .message {
+	position: fixed;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	margin: 0;
+}
