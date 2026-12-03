@@ -82,25 +82,29 @@ export function streamed(visible: Set<string>, pending: Map<string, AbortControl
 	return keep;
 }
 
-// What to draw for the visible tiles, so the globe never goes blank while a new level of detail loads, in either
-// direction. A visible tile shows once all its visible siblings are loaded; until then the nearest loaded ancestor stands
-// in (zooming in). A visible tile that is not loaded yet shows its loaded children instead (zooming out). Where a stand-in
-// ancestor also covers loaded tiles, only the ancestor is drawn, so two levels of detail never overlap.
-export function drawable(visible: Set<string>, loaded: (key: string) => boolean): Set<string> {
-	const draw = new Set<string>();
+// How long a new level of detail fades in while its stand-in fades out.
+export const FADE_MS = 250;
+
+// What to draw for the visible tiles, and at which opacity, so the globe never goes blank while a new level of detail
+// loads, in either direction. A visible tile shows once all its visible siblings are ready; until then the nearest loaded
+// ancestor stands in (zooming in). A visible tile that is not loaded yet shows its loaded children instead (zooming out).
+// Over FADE_MS from its group's readiness a tile fades in while its stand-in fades out. Where an opaque stand-in ancestor
+// also covers loaded tiles, only the ancestor is drawn, so two levels of detail never overlap outside a fade.
+export function drawable(visible: Set<string>, readyAt: (key: string) => number | undefined, now: number): Map<string, number> {
+	const draw = new Map<string, number>();
+	const show = (key: string, opacity: number) => opacity > 0 && draw.set(key, Math.max(opacity, draw.get(key) ?? 0));
+	const loaded = (key: string) => readyAt(key) !== undefined;
 	for (const key of visible) {
 		const siblings = key.startsWith('0/') ? [key] : childrenOf(parentOf(key)).filter((sibling) => visible.has(sibling));
-		if (siblings.every(loaded)) {
-			draw.add(key);
-			continue;
-		}
+		const fade = siblings.every(loaded) ? Math.min(1, (now - Math.max(...siblings.map((sibling) => readyAt(sibling)!))) / FADE_MS) : 0;
+		show(key, fade);
 		const children = childrenOf(key).filter(loaded);
 		let ancestor = key.startsWith('0/') ? key : parentOf(key);
 		while (!ancestor.startsWith('0/') && !loaded(ancestor)) ancestor = parentOf(ancestor);
-		if (!loaded(key) && children.length > 0) children.forEach((child) => draw.add(child));
-		else if (ancestor !== key && loaded(ancestor)) draw.add(ancestor);
-		else if (loaded(key)) draw.add(key);
+		if (children.length > 0 && fade < 1) children.forEach((child) => show(child, 1 - fade));
+		else if (ancestor !== key && loaded(ancestor)) show(ancestor, 1 - fade);
+		else if (loaded(key)) show(key, 1);
 	}
-	const covered = (key: string): boolean => !key.startsWith('0/') && (draw.has(parentOf(key)) || covered(parentOf(key)));
-	return new Set([...draw].filter((key) => !covered(key)));
+	const covered = (key: string): boolean => !key.startsWith('0/') && (draw.get(parentOf(key)) === 1 || covered(parentOf(key)));
+	return new Map([...draw].filter(([key]) => !covered(key)));
 }
