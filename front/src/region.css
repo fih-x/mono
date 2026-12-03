@@ -90,6 +90,83 @@ input[type='file'] {
 	height: 100%;
 }
 
+#overlay {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.candidate {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	overflow: hidden;
+}
+
+.side:has(.candidate) {
+	border-right: 0;
+}
+
+/* The map shows through: the frame around it is the window's shadow. */
+.window {
+	position: relative;
+	flex: 1;
+	margin: 0 0 7px 9px;
+	border-radius: 16px;
+	box-shadow: 0 0 0 100vmax var(--background);
+}
+
+.toolbar,
+.candidates,
+.report {
+	pointer-events: auto;
+}
+
+.toolbar {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 57px;
+	padding: 0 16px;
+	background: var(--background);
+}
+
+.toolbar .title {
+	margin-right: auto;
+}
+
+.toolbar h2 {
+	font: 500 14px/20px var(--sans);
+}
+
+.segmented {
+	display: flex;
+	gap: 4px;
+	padding: 3px;
+	border-radius: 8px;
+	background: var(--muted);
+}
+
+.segmented button {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 10px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	font: 500 14px/20px var(--sans);
+	color: var(--muted-foreground);
+	cursor: pointer;
+}
+
+.segmented [data-pressed] {
+	background: var(--foreground);
+	color: var(--primary-foreground);
+}
+
 /* Middle: the chat, with the stages scrolling between a fixed header and footer. */
 .panel {
 	display: flex;
@@ -566,19 +643,6 @@ button.card:hover,
 	}
 }
 
-/* Over the map: clicks fall through to it except on the overlay's own controls. */
-#overlay {
-	position: absolute;
-	inset: 0;
-	pointer-events: none;
-}
-
-#overlay header,
-.candidates,
-.report {
-	pointer-events: auto;
-}
-
 .candidates {
 	position: absolute;
 	top: 25px;
@@ -589,88 +653,16 @@ button.card:hover,
 	background: #d9d9d9;
 }
 
-#overlay h2 {
-	margin: 0 0 6px;
-}
-
 .candidates ul {
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
-#overlay button,
-#overlay select {
-	padding: 0;
-	border: 0;
-	background: none;
-	font: inherit;
-	cursor: pointer;
-}
-
-.candidate {
-	position: absolute;
-	inset: 0;
-	display: flex;
-	flex-direction: column;
-	overflow: hidden;
-}
-
-.candidate header {
-	position: relative;
-	z-index: 1;
-	display: flex;
-	align-items: center;
-	gap: 14px;
-	height: 54px;
-	padding-left: 16px;
-}
-
-.candidate h2 {
-	line-height: 1.1;
-}
-
-#overlay .back {
-	font-size: 24px;
-}
-
-.views {
-	display: flex;
-	justify-content: space-around;
-	align-items: center;
-	width: 193px;
-	height: 35px;
-	margin: 0 auto;
-	background: #fff;
-}
-
-#overlay .views button {
-	width: 66px;
-	height: 21px;
-}
-
-#overlay .views [aria-pressed='true'] {
-	background: #d9d9d9;
-}
-
-/* The grey frame around the map is the window's shadow, so the window itself stays see-through. */
-.window {
-	position: relative;
-	flex: 1;
-	margin: 0 12px 11px 10px;
-	border-radius: 30px;
-	box-shadow: 0 0 0 100vmax #d9d9d9;
-}
-
 .window .candidates {
 	top: 23px;
 	left: 21px;
 	border-radius: 19px;
-}
-
-.pdf .window {
-	overflow: auto;
-	background: #fff;
 }
 
 .report {
