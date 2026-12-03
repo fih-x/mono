@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cameraFrame, frameUniforms, tileSegments, toSphere, visibleTiles, type Camera } from '../src/geometry.ts';
-import { lonLatOf, tileKey, tileOf } from '../src/tiles.ts';
+import { lonLatOf, MAX_ZOOM, tileKey, tileOf, zoomFor } from '../src/tiles.ts';
 
 const EARTH_RADIUS_M = 6371008.8;
 
@@ -22,16 +22,50 @@ test('a zoom-14 vertex stays within a centimetre after float32 offsets from the 
 	assert.equal(segments[6], 3);
 });
 
-test('the view sees the tile under the camera and nothing on the far side', () => {
-	const tiles = visibleTiles({ lon: 13.4, lat: 52.5, altitude: 0.01, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1.5 }, 10);
-	assert.ok(tiles.has(tileKey(10, ...tileOf(13.4, 52.5, 10))));
-	assert.ok(!tiles.has(tileKey(10, ...tileOf(-166.6, -52.5, 10))));
-	assert.ok(tiles.size > 4 && tiles.size < 64, String(tiles.size));
+// The tile in the set that contains (lon, lat), at whatever level it was picked.
+const covering = (tiles: Set<string>, lon: number, lat: number) => Array.from({ length: MAX_ZOOM + 1 }, (_, z) => tileKey(z, ...tileOf(lon, lat, z))).find((key) => tiles.has(key));
+
+// Where each of n×n view rays meets the sphere, in degrees; rays into the sky are left out.
+function hits(camera: Camera, n: number): [number, number][] {
+	const [[position, forward, right, up], half] = [cameraFrame(camera), Math.tan(camera.fov / 2)];
+	const points: [number, number][] = [];
+	for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+		const [u, v] = [((2 * i) / (n - 1) - 1) * half * camera.aspect, ((2 * j) / (n - 1) - 1) * half];
+		const ray = [0, 1, 2].map((k) => forward[k]! + right[k]! * u + up[k]! * v);
+		const length = Math.hypot(...ray);
+		const b = ray.reduce((sum, value, k) => sum + (value / length) * position[k]!, 0);
+		const discriminant = b * b - position.reduce((sum, value) => sum + value * value, 0) + 1;
+		if (discriminant < 0) continue;
+		const hit = ray.map((value, k) => position[k]! + (value / length) * (-b - Math.sqrt(discriminant)));
+		points.push([(Math.atan2(hit[2]!, hit[0]!) * 180) / Math.PI, (Math.asin(hit[1]!) * 180) / Math.PI]);
+	}
+	return points;
+}
+
+test('looking straight down, the tile under the camera is there at about zoomFor\'s level, and nothing on the far side', () => {
+	for (const altitude of [0.001, 0.01, 0.1, 1]) for (const lat of [0, 52.5]) {
+		const tiles = visibleTiles({ lon: 13.4, lat, altitude, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1.5 });
+		const level = Number(covering(tiles, 13.4, lat)?.split('/')[0]);
+		assert.ok(Math.abs(level - zoomFor(altitude)) <= 1, `altitude ${altitude}, lat ${lat}: z${level} vs z${zoomFor(altitude)}`);
+		assert.equal(covering(tiles, -166.6, -lat), undefined);
+	}
 });
 
-test('a far view keeps only tiles the rays actually hit', () => {
-	const tiles = visibleTiles({ lon: 0, lat: 0, altitude: 3, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1.5 }, 2);
-	assert.ok([...tiles].every((key) => /^2\/[0-3]\/[0-3]$/.test(key)), [...tiles].join(' '));
+test('tilted views up to the horizon have no gaps, with fine tiles near and coarse ones far, and stay well inside the cache', () => {
+	const tilted = [[0.001, 60, 30], [0.05, 60, 0], [0.5, 60, 200], [2, 45, 90], [0.01, 0, 0]] as const;
+	for (const [altitude, tilt, heading] of tilted) {
+		const camera = { lon: 13.4, lat: 52.5, altitude, tilt: (tilt * Math.PI) / 180, heading: (heading * Math.PI) / 180, fov: Math.PI / 4, aspect: 1.5 };
+		const [tiles, points] = [visibleTiles(camera), hits(camera, 65)];
+		const gaps = points.filter(([lon, lat]) => covering(tiles, lon, lat) === undefined);
+		assert.deepEqual(gaps, [], `${altitude}/${tilt}/${heading}: ${gaps.length} of ${points.length} rays hit no tile`);
+		assert.ok(tiles.size < 100, `${altitude}/${tilt}/${heading}: ${tiles.size} tiles`);
+	}
+	const slanted = { lon: 13.4, lat: 52.5, altitude: 0.05, tilt: Math.PI / 3, heading: 0, fov: Math.PI / 4, aspect: 1.5 };
+	assert.ok(hits(slanted, 65).length < 65 * 65, 'the horizon is in view');
+	const [near, far] = [52.5, 62].map((lat) => Number(covering(visibleTiles(slanted), 13.4, lat)?.split('/')[0]));
+	assert.ok(near! > far!, `near z${near}, far z${far}`);
+	const steep = { ...slanted, altitude: 0.01, tilt: (80 * Math.PI) / 180 };
+	for (const [lon, lat] of hits(steep, 3).slice(0, 1)) assert.ok(ndcOf(steep)(lon, lat)[2]! > 0, 'at 80°, steeper than the controls allow, the bottom edge is clipped by the near plane');
 });
 
 // The normalised device coordinates of (lon, lat) on the surface for a camera.
