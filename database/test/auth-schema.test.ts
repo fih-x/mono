@@ -16,7 +16,7 @@ test("auth tables: identities and emails are unique, account deletion cascades",
   await assert.rejects(app.execute("INSERT INTO accounts (email, display_name, created_at) VALUES ('A@example.com', 'B', NOW())"), {
     code: "ER_DUP_ENTRY",
   });
-  await app.execute("INSERT INTO sessions VALUES (?, ?, NOW(), NOW())", [HASH, id]);
+  await app.execute("INSERT INTO sessions (token_hash, account_id, created_at, expires_at, scope) VALUES (?, ?, NOW(), NOW(), 'full')", [HASH, id]);
   await app.execute("INSERT INTO oauth_codes VALUES (?, ?, 'https://example.com/cb', ?, NOW(), NOW(), NULL)", [HASH, id, "c".repeat(43)]);
   await app.execute("INSERT INTO access_tokens VALUES (?, ?, ?, NOW(), NOW())", [HASH, id, HASH]);
   await app.execute("DELETE FROM accounts WHERE id = ?", [id]);
