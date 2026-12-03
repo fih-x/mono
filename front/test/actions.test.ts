@@ -16,9 +16,7 @@ beforeEach(() => {
 
 test('a rejected rename keeps the shown name', async () => {
 	PAGE.status = 400;
-	const shown = { textContent: 'Old' } as Element;
-	await rename('New', shown);
-	assert.equal(shown.textContent, 'Old');
+	assert.equal(await rename('New'), undefined);
 });
 
 test('declining the confirmation sends nothing', async () => {

@@ -8,28 +8,11 @@
 	<script type="module" src="/app/account.js"></script>
 </head>
 <body>
-	<main>
-		<h1>Account</h1>
-		<dl>
-			<dt>Name</dt><dd id="name"></dd>
-			<dt>Email</dt><dd id="email"></dd>
-			<dt>Member since</dt><dd id="created"></dd>
-		</dl>
+	<main id="root"></main>
+	<section>
 		<h2>Credits</h2>
 		<p>Balance: <span id="balance"></span></p>
 		<ul id="packs"></ul>
-		<h2>Linked identities</h2>
-		<ul id="identities"></ul>
-		<h2>Passkeys</h2>
-		<ul id="passkeys"></ul>
-		<a href="/app/security">Add a passkey</a>
-		<h2>Edit profile</h2>
-		<form id="edit">
-			<label>Name <input name="name" maxlength="64" required></label>
-			<button>Save</button>
-		</form>
-		<button id="delete" type="button">Delete account</button>
-		<button id="sign-out" type="button">Sign out</button>
-	</main>
+	</section>
 </body>
 </html>
