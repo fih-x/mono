@@ -1,0 +1,43 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { authorize, challengeFor, exchange } from '../src/auth.ts';
+
+const STORE = new Map<string, string>();
+const LOCAL = new Map<string, string>();
+const REQUESTS: { url: string; body: URLSearchParams }[] = [];
+const PAGE = { origin: 'http://localhost:8020', search: '', assigned: '' };
+
+beforeEach(() => {
+	STORE.clear();
+	LOCAL.clear();
+	REQUESTS.length = 0;
+	Object.assign(globalThis, {
+		location: { origin: PAGE.origin, get search() { return PAGE.search; }, assign: (url: string) => (PAGE.assigned = url) },
+		sessionStorage: { getItem: (key: string) => STORE.get(key) ?? null, setItem: (key: string, value: string) => STORE.set(key, value), removeItem: (key: string) => STORE.delete(key) },
+		localStorage: { setItem: (key: string, value: string) => LOCAL.set(key, value) },
+		history: { replaceState: () => {} },
+		fetch: async (url: string, init: { body: URLSearchParams }) => (REQUESTS.push({ url, body: init.body }), Response.json({ access_token: 'token' })),
+	});
+});
+
+test('S256 challenge matches RFC 7636 appendix B', async () => {
+	assert.equal(await challengeFor('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'), 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+});
+
+test('callback with the stored state trades the code with the stored verifier', async () => {
+	await authorize();
+	const sent = new URL(PAGE.assigned, PAGE.origin).searchParams;
+	PAGE.search = `?code=c&state=${sent.get('state')}`;
+	assert.equal(await exchange(), 'token');
+	assert.deepEqual([STORE.size, LOCAL.size], [0, 0]);
+	assert.equal(REQUESTS[0]!.url, '/api/oauth/token');
+	assert.equal(await challengeFor(REQUESTS[0]!.body.get('code_verifier')!), sent.get('code_challenge'));
+	assert.equal(REQUESTS[0]!.body.get('redirect_uri'), 'http://localhost:8020/app/callback');
+});
+
+test('callback with a foreign state sends no token request', async () => {
+	await authorize();
+	PAGE.search = '?code=c&state=forged';
+	await assert.rejects(exchange());
+	assert.equal(REQUESTS.length, 0);
+});
