@@ -10,7 +10,7 @@ const SECURITY_HEADERS = {
 	'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
 };
 
-export function createBack(): Server {
+export function createBack(productName: string): Server {
 	return createServer((req, res) => {
 		for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
 		if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -18,6 +18,6 @@ export function createBack(): Server {
 			return;
 		}
 		const pathname = req.url!.split('?')[0]!;
-		serveStatic(LANDING_ROOT, pathname === '/' ? '/index.html' : pathname, res);
+		serveStatic(LANDING_ROOT, pathname === '/' ? '/index.html' : pathname, res, productName);
 	});
 }
