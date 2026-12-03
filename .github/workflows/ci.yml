@@ -56,5 +56,5 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/compose-keys"
           for name in mysql-root-password mysql-migrate-password mysql-app-password database-token google-client-id google-client-secret creem-test-api-key creem-test-webhook-secret keenable-api-key anthropic-api-key; do openssl rand -hex 16 > "$RUNNER_TEMP/compose-keys/$name.txt"; done
-          printf 'KEYS_DIR=%s\nPRODUCT_NAME=ci\nPORT=8020\nCREEM_PRODUCTS={}\nINTERNAL_NET=172.30.0\nANTHROPIC_MODEL=ci\n' "$RUNNER_TEMP/compose-keys" > .env
+          printf 'KEYS_DIR=%s\nPRODUCT_NAME=ci\nPORT=8020\nCREEM_PRODUCTS={}\nINTERNAL_NET=172.30.0\nDEFAULT_NET=172.31.0\nANTHROPIC_MODEL=ci\n' "$RUNNER_TEMP/compose-keys" > .env
           docker compose build

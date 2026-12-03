@@ -32,10 +32,12 @@ pnpm run dev
 This starts MySQL in Docker, provisions and migrates it, runs database, api and back in watch mode and rebuilds front and
 landing on change. Open http://localhost:8020 (`PORT` in `.env`).
 
-To run the whole stack in containers instead: `docker compose up --build` (set `INTERNAL_NET` in `.env` to a free private /24
-prefix; each checkout on one machine needs its own). back is published on 127.0.0.1 only: put a reverse proxy in front
-that sets `X-Forwarded-For` (Caddy and nginx do), because back takes the client address from it for every private peer
-(`TRUST_PROXY` in docker-compose.yml) and rate limits count per client address. Without one, all clients share one address.
+To run the whole stack in containers instead: `docker compose up --build` (set `INTERNAL_NET` and `DEFAULT_NET` in `.env`
+to free private /24 prefixes; each checkout on one machine needs its own). back is published on 127.0.0.1 only: put a
+reverse proxy in front that overwrites `X-Forwarded-For` with the client's address (nginx:
+`proxy_set_header X-Forwarded-For $remote_addr;`; Caddy does this by default), because rate limits count per client
+address. back believes that header only from the host hop (the default network's gateway) and api only from back.
+Without such a proxy, all clients share one address.
 
 ## Stop and reset
 

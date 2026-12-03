@@ -57,8 +57,8 @@ services:
     environment:
       API_HOST: 0.0.0.0
       API_PORT: '3100'
-      # back reaches api over the compose default network; nothing else on a private address can reach api's port.
-      TRUST_PROXY: uniquelocal
+      # Only back's fixed address may set the client address; any other peer's X-Forwarded-For is ignored.
+      TRUST_PROXY: ${DEFAULT_NET:?set DEFAULT_NET in .env}.20
       PUBLIC_ORIGIN: http://localhost:${PORT:?set PORT in .env}
       DATABASE_URL: http://${INTERNAL_NET}.10:3101
       DATABASE_TOKEN_FILE: /run/secrets/database-token
@@ -81,11 +81,13 @@ services:
       PORT: ${PORT}
       PRODUCT_NAME: ${PRODUCT_NAME}
       API_URL: http://api:3100
-      # Clients on the published port arrive from the network gateway: X-Forwarded-For is taken from private peers only.
-      TRUST_PROXY: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      # The host's reverse proxy reaches the published port through docker-proxy, which connects from the default network's
+      # gateway: only that hop may set the client address.
+      TRUST_PROXY: ${DEFAULT_NET}.1
     ports:
       - 127.0.0.1:${PORT}:${PORT}
-    networks: [default]
+    networks:
+      default: { ipv4_address: '${DEFAULT_NET}.20' }
     depends_on: [api]
 
 secrets:
@@ -111,6 +113,9 @@ secrets:
     file: ${KEYS_DIR:?set KEYS_DIR in .env}/keenable-api-key.txt
 
 networks:
+  default:
+    ipam:
+      config: [{ subnet: '${DEFAULT_NET}.0/24' }]
   internal:
     internal: true
     ipam:
