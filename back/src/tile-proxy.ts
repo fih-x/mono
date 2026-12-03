@@ -13,6 +13,20 @@ const TERRAIN = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}
 // MISSES_PER_MINUTE: a cold zoom from space to street level asks for about 550 tiles a minute (GPU cold run), so 1500 leaves
 // room for a real user and still caps what one client can make back fetch.
 const [MAX_ZOOM, BUILD_TTL, MISSES_PER_MINUTE] = [14, 60 * 60 * 1000, 1500];
+// The largest tile back accepts, decompressed: the densest city tiles measure about 1.1–1.6 MB, so 4 MiB leaves room while an
+// oversized upstream body is cut off instead of filling back's memory.
+export const MAX_TILE_BYTES = 4 * 1024 * 1024;
+
+// A body of at most MAX_TILE_BYTES, read as it streams in; a longer one is cancelled mid-download and gives null.
+async function capped(response: Response): Promise<Uint8Array | null> {
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	for await (const chunk of response.body!) {
+		if ((size += chunk.length) > MAX_TILE_BYTES) return null;
+		chunks.push(chunk);
+	}
+	return Buffer.concat(chunks);
+}
 export const TILEJSON = JSON.stringify({ tilejson: '3.0.0', tiles: ['/globe/tiles/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: MAX_ZOOM });
 
 type Tile = { status: 200 | 404 | 429 | 502; body: Uint8Array };
@@ -28,7 +42,7 @@ export function createTileProxy(budget: number, timeout: number) {
 	const failed: Tile = { status: 502, body: new Uint8Array() };
 	async function load(url: string, vector: boolean): Promise<Tile> {
 		const response = await fetch(url, { signal: AbortSignal.timeout(timeout) });
-		const bytes = response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
+		const bytes = response.ok ? await capped(response) : null;
 		const tile = bytes !== null && vector ? stripTile(bytes) : bytes;
 		return tile !== null ? { status: 200, body: tile } : response.status === 404 ? { status: 404, body: new Uint8Array() } : failed;
 	}
