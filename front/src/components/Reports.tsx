@@ -1,5 +1,6 @@
 import { use } from 'react';
 import type { Report, ReportSummary } from '../reports.ts';
+import { Reply } from './Reply.tsx';
 
 function date(iso: string): string {
 	return new Date(iso).toLocaleDateString();
@@ -18,7 +19,7 @@ export function ReportList({ data }: { data: Promise<ReportSummary[]> }) {
 	);
 }
 
-// The body is plain text from api and renders as a text node, never as HTML.
+// The body is Markdown from api and renders through Reply: no raw HTML, unsafe links dropped.
 export function ReportView({ data }: { data: Promise<Report> }) {
 	const report = use(data);
 	return (
@@ -29,7 +30,7 @@ export function ReportView({ data }: { data: Promise<Report> }) {
 				<h2 className="label muted">Sources</h2>
 				<ul>{report.sources.map((url) => <li key={url}><code className="mono">{url}</code></li>)}</ul>
 			</section>
-			{report.body === null ? null : <pre className="card report">{report.body}</pre>}
+			{report.body === null ? null : <div className="card reply"><Reply text={report.body} /></div>}
 		</>
 	);
 }

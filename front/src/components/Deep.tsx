@@ -1,11 +1,12 @@
 import { linkable, type Report } from '../reports.ts';
+import { Reply } from './Reply.tsx';
 
 // Where the deep search stands: not run yet, running, refused (api could not start it, or the price changed and waits for
 // a new confirmation), or the report api wrote, done or failed.
 export type DeepState = 'idle' | 'running' | 'unavailable' | { priceChanged: number } | Report;
 
 // The deep search: one paid report on the sources picked in the fuzzy search. Its body and sources come from the web and
-// Claude and render as text, never as HTML; only https sources become links.
+// Claude: the body renders as safe Markdown (Reply: no raw HTML, unsafe links dropped); only https sources become links.
 export function Deep({ state, sources, onRetry, onConfirm }: { state: DeepState; sources: number; onRetry: () => void; onConfirm: (price: number) => void }) {
 	if (state === 'idle') return <p>Pick data sources in the fuzzy search, then run the deep search on them.</p>;
 	if (state === 'running') return <p className="waiting" role="status"><span className="spinner" aria-hidden="true" /> Fetching {sources} sources and writing the report…</p>;
@@ -23,7 +24,7 @@ export function Deep({ state, sources, onRetry, onConfirm }: { state: DeepState;
 		<>
 			<p>Report on {state.sources.length} sources, {state.price} credits.</p>
 			<ul className="sources">{state.sources.map((url) => <li key={url}>{linkable(url) ? <a href={url} target="_blank" rel="noreferrer">{url}</a> : <code>{url}</code>}</li>)}</ul>
-			{state.body === null ? null : <pre className="report">{state.body}</pre>}
+			{state.body === null ? null : <div className="reply"><Reply text={state.body} /></div>}
 		</>
 	);
 }

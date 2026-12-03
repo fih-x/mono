@@ -917,12 +917,6 @@ body.account {
 	background: var(--white);
 }
 
-.account pre.report {
-	margin: 0;
-	font: inherit;
-	white-space: pre-wrap;
-}
-
 .error,
 .danger {
 	color: #b42318;
