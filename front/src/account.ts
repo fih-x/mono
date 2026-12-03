@@ -1,4 +1,4 @@
-import { deleteAccount, rename } from './actions.ts';
+import { deleteAccount, rename, signOut } from './actions.ts';
 import { api, SESSION } from './api.ts';
 import { exchange } from './auth.ts';
 import { renderCredits } from './credits.ts';
@@ -28,3 +28,4 @@ document.querySelector('#edit')!.addEventListener('submit', async (event) => {
 	await rename(nameInput.value, document.querySelector('#name')!);
 });
 document.querySelector('#delete')!.addEventListener('click', deleteAccount);
+document.querySelector('#sign-out')!.addEventListener('click', signOut);
