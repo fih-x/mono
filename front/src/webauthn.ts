@@ -3,6 +3,10 @@ export function requestOptions(json: PublicKeyCredentialRequestOptionsJSON): Pub
 	return PublicKeyCredential.parseRequestOptionsFromJSON(json);
 }
 
+export function creationOptions(json: PublicKeyCredentialCreationOptionsJSON): PublicKeyCredentialCreationOptions {
+	return PublicKeyCredential.parseCreationOptionsFromJSON(json);
+}
+
 export function credentialJson(credential: PublicKeyCredential): RegistrationResponseJSON | AuthenticationResponseJSON {
 	return credential.toJSON();
 }

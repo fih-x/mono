@@ -1,4 +1,4 @@
-import { credentialJson, requestOptions } from './webauthn.ts';
+import { creationOptions, credentialJson, requestOptions } from './webauthn.ts';
 
 // Passkey ceremonies run on the login-session cookie, not the bearer token; the browser adds the Origin header api checks.
 function postJson(path: string, body: unknown): Promise<Response> {
@@ -13,4 +13,12 @@ export async function signInWithPasskey(authorizeQuery: string): Promise<boolean
 	if (!res.ok) return false;
 	location.assign((await res.json()).redirect);
 	return true;
+}
+
+// Resolves to api's status: 204 saved, 403 when the login session is too old to add a passkey.
+export async function registerPasskey(): Promise<number> {
+	const options = await postJson('/api/auth/passkeys/register/options', {});
+	if (!options.ok) return options.status;
+	const credential = (await navigator.credentials.create({ publicKey: creationOptions(await options.json()) })) as PublicKeyCredential;
+	return (await postJson('/api/auth/passkeys/register/verify', { response: credentialJson(credential) })).status;
 }
