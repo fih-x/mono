@@ -55,3 +55,14 @@ test('a failed tile waits 10 s before it is fetched again', async () => {
 	Date.now = realNow;
 	assert.equal(fetches, 2);
 });
+
+test('drawing a stand-in tile refreshes it in the LRU, so it is not evicted while it stands in', () => {
+	Object.assign(globalThis, { fetch: () => new Promise(() => {}) });
+	const layer = new BaseMapLayer();
+	const tile = { count: 0 } as never;
+	layer.cache.set('0/0/0', tile);
+	layer.cache.set('9/0/0', tile);
+	const pass = { setPipeline: () => {}, setBindGroup: () => {}, setVertexBuffer: () => {}, draw: () => {} } as never;
+	layer.draw(pass, { camera: { lon: 10, lat: 45, altitude: 2, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 }, zoom: 3 } as never);
+	assert.deepEqual([...layer.cache.entries.keys()], ['9/0/0', '0/0/0']);
+});
