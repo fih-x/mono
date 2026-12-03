@@ -1,10 +1,22 @@
 {
   "name": "mono",
   "private": true,
+  "workspaces": [
+    "landing",
+    "front",
+    "api",
+    "database",
+    "back"
+  ],
   "scripts": {
-    "prepare": "husky"
+    "prepare": "husky",
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
-    "husky": "^9.1.7"
+    "@types/node": "^20.19.43",
+    "husky": "^9.1.7",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
   }
 }
