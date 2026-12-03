@@ -37,7 +37,7 @@ function chatDb(held: number, holdOutcome?: Outcome) {
 		return {
 			ok: true,
 			results: batch.map(({ sql }) => ({
-				rows: sql.includes('access_tokens') ? [{ account_id: '7', auth_time: '2026-01-01 00:00:00' }] : sql.includes('FROM chat_messages') ? HISTORY : [],
+				rows: sql.includes('access_tokens') ? [{ account_id: '7', auth_time: '2026-01-01 00:00:00' }] : sql.includes('FROM chat_messages') ? HISTORY : sql.includes('FROM projects') ? [{ id: '5' }] : [],
 				affectedRows: sql.includes('balance - ?') ? held : 1,
 			})),
 		};
@@ -108,7 +108,7 @@ test('chat streams the reply after the stored history with Keenable, charges the
 	assert.deepEqual(ledger?.params.slice(0, 3), [HOLD, 3, HOLD]);
 	assert.match(String(ledger?.params[3]), new RegExp(`^${statements[hold + 1]?.params[1]}:settle$`));
 	assert.deepEqual(balance?.params, [HOLD, 3, HOLD, '7']);
-	assert.deepEqual(turn?.params, ['7', 'Hello', '7', '[{"type":"info","msg":"Hi"},{"type":"info","msg":"There."}]']);
+	assert.deepEqual(turn?.params, ['7', '5', 'Hello', '7', '5', '[{"type":"info","msg":"Hi"},{"type":"info","msg":"There."}]']);
 });
 
 // The tool-use events and the closing events of EVENTS, with one text block carrying `text` in place of the two text blocks.
@@ -224,4 +224,19 @@ test('a caller who leaves a reply Claude has started pays the hold, even before 
 	call.destroy();
 	const [ledger] = await settled(statements);
 	assert.deepEqual(ledger?.params.slice(0, 3), [HOLD, HOLD, HOLD]);
+});
+
+test('a chat names its project, the caller\'s own only: another account\'s or a malformed id is 404 before any hold', async (t) => {
+	t.after(() => mock.restoreAll());
+	const requests = claude(() => Response.json({}));
+	const { db, statements } = chatDb(1);
+	const app = buildApp(TEST_CONFIG, db, { write() {} });
+	// The fake finds project 5 for this account; the owner check is in the SQL, so an unknown id finds nothing.
+	const owned = await app.inject({ method: 'GET', url: '/api/chat?project=5', headers: AUTH });
+	assert.equal(owned.statusCode, 200);
+	assert.ok(statements.some(({ sql, params }) => sql.includes('FROM projects WHERE id = ? AND account_id = ?') && params[0] === '5' && params[1] === '7'));
+	for (const url of ['/api/chat?project=abc', '/api/chat?project=1%20OR%201']) assert.equal((await app.inject({ method: 'GET', url, headers: AUTH })).statusCode, 404, url);
+	assert.equal((await app.inject({ method: 'POST', url: '/api/chat?project=x', headers: AUTH, payload: { message: 'Hi' } })).statusCode, 404);
+	assert.equal(statements.some(({ sql }) => sql.includes('balance - ?')), false);
+	assert.equal(requests.length, 0);
 });

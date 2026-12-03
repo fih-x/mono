@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { requireAccount } from './bearer.ts';
 import { selectRows, type Db } from './db.ts';
+import { projectOf } from './projects.ts';
 
 const MODEL = 'claude-haiku-5-5';
 // Claude Haiku 5.5's output ceiling, thinking included.
@@ -51,14 +52,21 @@ export async function chatRoutes(app: FastifyInstance, { db, apiKey, keenableApi
 	await app.register(rateLimit, { global: false });
 	app.addHook('preHandler', requireAccount(db));
 
-	// The history lives here, not in the client, so a caller cannot put words in the assistant's mouth.
-	const history = (accountId: string) =>
-		selectRows(db, `SELECT role, content FROM (SELECT id, role, content FROM chat_messages WHERE account_id = ? ORDER BY id DESC LIMIT ${HISTORY_MESSAGES}) AS recent ORDER BY id`, [accountId]);
+	// The history lives here, not in the client, so a caller cannot put words in the assistant's mouth. Each project has its
+	// own (`?project=<id>`, the caller's own; projects.ts); another account's project is 404.
+	const history = (project: string) =>
+		selectRows(db, `SELECT role, content FROM (SELECT id, role, content FROM chat_messages WHERE project_id = ? ORDER BY id DESC LIMIT ${HISTORY_MESSAGES}) AS recent ORDER BY id`, [project]);
+	const projectIn = (request: { accountId: string; query: unknown }) => projectOf(db, request.accountId, (request.query as { project?: unknown }).project);
 
-	app.get('/', async (request) => [{ role: 'assistant', content: OPENING }, ...(await history(request.accountId))]);
+	app.get('/', async (request, reply) => {
+		const project = await projectIn(request);
+		return project === undefined ? reply.code(404).send({ error: 'not_found' }) : [{ role: 'assistant', content: OPENING }, ...(await history(project))];
+	});
 
 	app.delete('/', async (request, reply) => {
-		const outcome = await db([{ sql: 'DELETE FROM chat_messages WHERE account_id = ?', params: [request.accountId] }]);
+		const project = await projectIn(request);
+		if (project === undefined) return reply.code(404).send({ error: 'not_found' });
+		const outcome = await db([{ sql: 'DELETE FROM chat_messages WHERE project_id = ? AND account_id = ?', params: [project, request.accountId] }]);
 		if (!outcome.ok) throw new Error(`chat delete rejected: ${outcome.code}`);
 		return reply.code(204).send();
 	});
@@ -67,7 +75,9 @@ export async function chatRoutes(app: FastifyInstance, { db, apiKey, keenableApi
 	app.post<{ Body: { message: string } }>('/', { schema: { body: MESSAGE_BODY }, config: { rateLimit: RATE_LIMIT } }, async (request, reply) => {
 		const { accountId } = request;
 		const { message } = request.body;
-		const messages = (await history(accountId)).map((row) => ({ role: row.role as 'user' | 'assistant', content: String(row.content) }));
+		const project = await projectIn(request);
+		if (project === undefined) return reply.code(404).send({ error: 'not_found' });
+		const messages = (await history(project)).map((row) => ({ role: row.role as 'user' | 'assistant', content: String(row.content) }));
 		// The hold is booked in the ledger like a charge, so ledger and balance agree even if the reply never settles.
 		// CHECK (balance >= 0) rejects a hold the balance cannot cover.
 		const ref = randomUUID();
@@ -148,7 +158,7 @@ export async function chatRoutes(app: FastifyInstance, { db, apiKey, keenableApi
 			{ sql: 'UPDATE credit_balances SET balance = balance + ? - LEAST(?, balance + ?) WHERE account_id = ?', params: [HOLD_CREDITS, cost, HOLD_CREDITS, accountId] },
 		];
 		// Turns are stored in pairs so the history always alternates, starting with the user.
-		if (text !== '') settle.push({ sql: "INSERT INTO chat_messages (account_id, role, content) VALUES (?, 'user', ?), (?, 'assistant', ?)", params: [accountId, message, accountId, text] });
+		if (text !== '') settle.push({ sql: "INSERT INTO chat_messages (account_id, project_id, role, content) VALUES (?, ?, 'user', ?), (?, ?, 'assistant', ?)", params: [accountId, project, message, accountId, project, text] });
 		const outcome = await db(settle);
 		if (!outcome.ok) throw new Error(`chat settlement rejected: ${outcome.code}`);
 	});

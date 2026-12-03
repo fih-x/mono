@@ -3,6 +3,7 @@ import Fastify from 'fastify';
 import { accountRoutes } from './account.ts';
 import { apiKeyRoutes } from './api-keys.ts';
 import { chatRoutes } from './chat.ts';
+import { projectRoutes } from './projects.ts';
 import type { Config } from './config.ts';
 import { credits } from './credits/index.ts';
 import type { Db } from './db.ts';
@@ -35,6 +36,7 @@ export function buildApp(config: Config, db: Db, logStream: { write(line: string
 	app.register(signupRoutes, { publicOrigin: config.publicOrigin, db, providers: config.providers });
 	app.register(accountRoutes, { prefix: '/api/account', db });
 	app.register(apiKeyRoutes, { prefix: '/api/account/api-keys', db });
+	app.register(projectRoutes, { prefix: '/api/projects', db });
 	app.register(chatRoutes, { prefix: '/api/chat', db, apiKey: config.anthropicApiKey, keenableApiKey: config.keenableApiKey });
 	const keenable = createKeenable(config.keenableApiKey);
 	const llm = createAnthropic(config.anthropicApiKey, config.anthropicModel);
