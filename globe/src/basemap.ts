@@ -2,7 +2,7 @@ import { tileSegments, visibleTiles, type Vec3 } from './geometry.ts';
 import { decodeTile } from './mvt.ts';
 import { COPY_DST, DEPTH_FORMAT, FRAME_WGSL, UNIFORM, VERTEX, type Frame, type Gpu, type Layer } from './renderer.ts';
 import { STYLES, styleOf } from './style.ts';
-import { drawable, stream, TileCache } from './tiles.ts';
+import { drawable, stream, streamed, TileCache } from './tiles.ts';
 
 // OpenStreetMap vector tiles (OpenMapTiles schema) from OpenFreeMap; its TileJSON names the current planet build.
 const TILEJSON = 'https://tiles.openfreemap.org/planet';
@@ -60,7 +60,7 @@ export class BaseMapLayer implements Layer {
 
 	draw(pass: GPURenderPassEncoder, frame: Frame): void {
 		const visible = visibleTiles(frame.camera, frame.zoom);
-		stream(this.retryable(visible), this.cache, this.pending, (key, signal) => this.load(key, signal));
+		stream(this.retryable(streamed(visible, this.pending)), this.cache, this.pending, (key, signal) => this.load(key, signal));
 		pass.setPipeline(this.pipeline);
 		pass.setBindGroup(0, this.group);
 		// Drawing refreshes each drawn tile in the LRU, so tiles standing in for missing ones are not evicted meanwhile.
@@ -81,11 +81,12 @@ export class BaseMapLayer implements Layer {
 		return new Set([...keys].filter((key) => (this.failed.get(key) ?? 0) <= now));
 	}
 
-	// A failed fetch ends the tile's wait and holds the tile back for RETRY_MS; an aborted one leaves no trace.
+	// A failed fetch ends the tile's wait and holds the tile back for RETRY_MS; an aborted one leaves no trace. The small
+	// whole-world fallback goes first, since on a slow link it would otherwise share the bandwidth with every big tile.
 	load(key: string, signal: AbortSignal): void {
 		const [z, x, y] = key.split('/').map(Number) as [number, number, number];
 		this.template
-			.then((template) => fetch(template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y)), { signal }))
+			.then((template) => fetch(template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y)), { signal, priority: z === 0 ? 'high' : 'low' }))
 			.then(async (response) => {
 				if (!response.ok) throw new Error(`tile ${key}: ${response.status}`);
 				const { center, segments } = tileSegments(z, x, y, decodeTile(new Uint8Array(await response.arrayBuffer())), styleOf);

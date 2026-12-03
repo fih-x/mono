@@ -74,6 +74,14 @@ const childrenOf = (key: string): string[] => {
 	return [0, 1, 2, 3].map((k) => tileKey(z + 1, 2 * x + (k & 1), 2 * y + (k >> 1)));
 };
 
+// The tiles to stream: the visible ones, the whole-world tile as the last fallback, and those ancestors of visible tiles
+// that are already loading, since they stand in until the visible tiles arrive.
+export function streamed(visible: Set<string>, pending: Map<string, AbortController>): Set<string> {
+	const keep = new Set([...visible, tileKey(0, 0, 0)]);
+	for (let key of visible) while (!key.startsWith('0/')) if (pending.has((key = parentOf(key)))) keep.add(key);
+	return keep;
+}
+
 // What to draw for the visible tiles, so the globe never goes blank while a new level of detail loads, in either
 // direction. A visible tile shows once all its visible siblings are loaded; until then the nearest loaded ancestor stands
 // in (zooming in). A visible tile that is not loaded yet shows its loaded children instead (zooming out). Where a stand-in
