@@ -63,3 +63,11 @@ test('credits come only from the product config and signed units', async () => {
 	]) assert.equal(await post(body), 200);
 	assert.deepEqual([...balances], [['1', 300]]);
 });
+
+test('only whole positive units credit; missing, zero, negative or fractional units are acknowledged', async () => {
+	const { post, balances } = await setup();
+	for (const [id, units] of [['ord_missing', undefined], ['ord_zero', 0], ['ord_negative', -5], ['ord_fraction', 1.5]]) {
+		assert.equal(await post(withEvent((event) => { event.object.units = units; event.object.order.id = id; })), 200, String(units));
+	}
+	assert.equal(balances.size, 0);
+});

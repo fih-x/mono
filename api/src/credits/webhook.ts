@@ -28,7 +28,8 @@ export const webhook: FastifyPluginAsync<WebhookOptions> = async (app, { db, web
 		if (event.eventType !== 'checkout.completed') return reply.code(200).send();
 		const { order, units, metadata } = event.object;
 		const creditsPerUnit = products.get(order.product);
-		if (order.status !== 'paid' || creditsPerUnit === undefined) {
+		// Only whole positive units credit; anything else is acknowledged so Creem stops retrying.
+		if (order.status !== 'paid' || creditsPerUnit === undefined || !Number.isSafeInteger(units) || units <= 0) {
 			request.log.warn({ order: order.id, product: order.product, status: order.status }, 'checkout not credited');
 			return reply.code(200).send();
 		}
