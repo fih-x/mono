@@ -6,7 +6,8 @@ import { requireAccount } from './bearer.ts';
 import { selectRows, type Db } from './db.ts';
 
 const MODEL = 'claude-haiku-5-5';
-const MAX_TOKENS = 4096;
+// Claude Haiku 5.5's output ceiling, thinking included.
+const MAX_TOKENS = 128000;
 const HISTORY_MESSAGES = 20;
 // 1 credit = $0.01 of Claude Haiku 5.5 list price: $0.10 per million input tokens, $0.50 per million output tokens.
 const INPUT_CREDITS_PER_MTOK = 10;
