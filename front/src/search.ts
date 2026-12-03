@@ -30,7 +30,7 @@ export interface Result {
 	meta: string;
 }
 
-// A paid or free API the deep search can pull from; price in CHF, 0 when free.
+// Data the extended research can pull in; price in credits, 0 when included.
 export interface DataSource {
 	id: string;
 	name: string;
