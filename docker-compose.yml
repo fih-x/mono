@@ -42,13 +42,13 @@ services:
       <<: *mysql
       MYSQL_USER: mono_app
       MYSQL_PASSWORD_FILE: /run/secrets/mysql-app-password
-      DATABASE_LISTEN_HOST: 172.30.0.10
+      DATABASE_LISTEN_HOST: ${INTERNAL_NET:?set INTERNAL_NET in .env}.10
       DATABASE_LISTEN_PORT: '3101'
       DATABASE_TOKEN_FILE: /run/secrets/database-token
     secrets: [mysql-app-password, database-token]
     volumes: ['mysql:/mysql:ro']
     networks:
-      internal: { ipv4_address: 172.30.0.10 }
+      internal: { ipv4_address: '${INTERNAL_NET}.10' }
     depends_on:
       migrate: { condition: service_completed_successfully }
 
@@ -59,7 +59,7 @@ services:
       API_PORT: '3100'
       PUBLIC_ORIGIN: http://localhost:${PORT:?set PORT in .env}
       PRODUCT_NAME: ${PRODUCT_NAME:?set PRODUCT_NAME in .env}
-      DATABASE_URL: http://172.30.0.10:3101
+      DATABASE_URL: http://${INTERNAL_NET}.10:3101
       DATABASE_TOKEN_FILE: /run/secrets/database-token
       GOOGLE_CLIENT_ID_FILE: /run/secrets/google-client-id
       GOOGLE_CLIENT_SECRET_FILE: /run/secrets/google-client-secret
@@ -110,7 +110,7 @@ networks:
   internal:
     internal: true
     ipam:
-      config: [{ subnet: 172.30.0.0/24 }]
+      config: [{ subnet: '${INTERNAL_NET}.0/24' }]
 
 volumes:
   mysql:
