@@ -29,11 +29,11 @@ test('Keenable fetch sends the urls with the extraction prompt and returns the p
 	assert.deepEqual(await createKeenable('k').fetch(['https://a.test'], 'extract'), { ok: false, status: 502 });
 });
 
-test('the Anthropic client sends model, system, prompt and token cap, and returns the text or the refusal status', async () => {
+test('the Anthropic client sends model, thinking off, system, prompt and token cap, and returns the text or the refusal status', async () => {
 	const sent = fakeFetch({ content: [{ type: 'text', text: '2, 1' }] });
 	assert.deepEqual(await createAnthropic('a', 'haiku-test')({ system: 'rule', prompt: 'p', maxTokens: 9 }), { ok: true, value: '2, 1' });
 	assert.equal((sent[0]?.init.headers as Record<string, string>)['x-api-key'], 'a');
-	assert.deepEqual(JSON.parse(String(sent[0]?.init.body)), { model: 'haiku-test', max_tokens: 9, system: 'rule', messages: [{ role: 'user', content: 'p' }] });
+	assert.deepEqual(JSON.parse(String(sent[0]?.init.body)), { model: 'haiku-test', max_tokens: 9, thinking: { type: 'disabled' }, system: 'rule', messages: [{ role: 'user', content: 'p' }] });
 	fakeFetch({ error: 'overloaded' }, 529);
 	assert.deepEqual(await createAnthropic('a', 'haiku-test')({ system: 'rule', prompt: 'p', maxTokens: 9 }), { ok: false, status: 529 });
 });
