@@ -7,6 +7,8 @@ import { getJson, SESSION } from './api.ts';
 import { authorize, exchange } from './auth.ts';
 import { historyMessages, noticeFor, sendChat } from './chat-stream.ts';
 import { mountGlobe } from './globe-view.ts';
+import { listProjects, projectChat, projectFor, type Project } from './projects.ts';
+import { Projects } from './components/Projects.tsx';
 import { CandidateList, CandidateView } from './components/Candidates.tsx';
 import { Icon } from './components/Icon.tsx';
 import { ChatStatus, Facts, Stage, Thread } from './components/Primitives.tsx';
@@ -32,9 +34,9 @@ function candidate(id: string): Candidate {
 }
 
 // The chat column: region and requirements, then the fuzzy and the deep search, then one candidate. #map, left of it, holds the globe.
-function RegionPage() {
+function RegionPage({ project }: { project: Project }) {
 	const [stage, setStage] = useState(0);
-	const [region, setRegion] = useState(new URLSearchParams(location.search).get('region') ?? '');
+	const [region, setRegion] = useState(project.region);
 	const [messages, setMessages] = useState<Message[][]>([HISTORY, [], [], []]);
 	const [files, setFiles] = useState<Attachment[][]>([[], [], [], []]);
 	const [sources, setSources] = useState(DATA.fuzzy.sources.map((source) => source.id));
@@ -62,7 +64,7 @@ function RegionPage() {
 		setNotice(undefined);
 		update(at, (list) => [...list, { role: 'user', text }, { role: 'assistant', text: '' }]);
 		let replied = false;
-		const { stop } = await sendChat(message, (piece) => {
+		const { stop } = await sendChat(project.id, message, (piece) => {
 			replied = true;
 			update(at, (list) => [...list.slice(0, -1), { role: 'assistant', text: list.at(-1)!.text + piece }]);
 		});
@@ -208,9 +210,10 @@ function RegionPage() {
 const SIGNED_IN = new URLSearchParams(location.search).has('code');
 if (SIGNED_IN) SESSION.token = await exchange();
 else await authorize(undefined, location.pathname + location.search);
-// The conversation is kept on the server and shared with the chat page: it opens with what was said so far.
-const HISTORY = SIGNED_IN ? historyMessages(await getJson<{ role: Message['role']; content: string }[]>('/api/chat')) : [];
-if (SIGNED_IN) createRoot(document.querySelector('#root')!).render(<RegionPage />);
+// ?region= starts a project, ?project= reopens one with its conversation so far; neither lists the projects.
+const PROJECT = SIGNED_IN ? await projectFor(new URLSearchParams(location.search)) : undefined;
+const HISTORY = PROJECT === undefined ? [] : historyMessages(await projectChat(PROJECT.id));
+if (SIGNED_IN) createRoot(document.querySelector('#root')!).render(PROJECT === undefined ? <Projects projects={await listProjects()} /> : <RegionPage project={PROJECT} />);
 // The globe in #map, under the candidate view; mounted after the page, so a slow GPU adapter does not hold up the chat.
 const MAP = document.querySelector('#map')!;
 const GLOBE = SIGNED_IN ? mountGlobe(MAP.appendChild(document.createElement('canvas'))) : undefined;

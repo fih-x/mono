@@ -33,13 +33,13 @@ export function noticeFor(stop: string, replied: boolean): string | undefined {
 
 // Sends one message and streams the reply into onText. Resolves to the stop reason, and whether api took the message: a refused
 // one (402 for too few credits, else error) is stored nowhere.
-export async function sendChat(message: string, onText: (text: string) => void): Promise<{ accepted: boolean; stop: string }> {
-	const res = await api('POST', '/api/chat', { message });
+export async function sendChat(project: string, message: string, onText: (text: string) => void): Promise<{ accepted: boolean; stop: string }> {
+	const res = await api('POST', `/api/projects/${encodeURIComponent(project)}/chat`, { message });
 	if (!res.ok) return { accepted: false, stop: res.status === 402 ? 'insufficient_credits' : 'error' };
 	return { accepted: true, stop: await readChat(res.body!, onText) };
 }
 
-// The stored conversation (GET /api/chat, opening question first) as the region page's thread lines.
+// A project's stored conversation (GET /api/projects/:id/chat, opening question first) as the region page's thread lines.
 export function historyMessages(turns: { role: Message['role']; content: string }[]): Message[] {
 	return turns.map((turn) => ({ role: turn.role, text: turn.content }));
 }
