@@ -29,11 +29,10 @@ export const DEPTH_FORMAT = 'depth32float';
 export type Gpu = { device: GPUDevice; format: GPUTextureFormat; frame: GPUBuffer };
 export type Frame = { camera: Camera; zoom: number; eye: Vec3; width: number; height: number };
 
-// Anything drawn on the globe: the base map, pins, heatmaps, later more. `prepare` may encode the layer's own offscreen
-// passes; `draw` runs inside the shared pass, after the globe has written its depth, so the far side stays hidden.
+// Anything drawn on the globe: the base map, pins, heatmaps, later more. `draw` runs inside the shared pass, after the
+// globe has written its depth, so the far side stays hidden.
 export interface Layer {
 	attach(gpu: Gpu): void;
-	prepare?(encoder: GPUCommandEncoder, frame: Frame): void;
 	draw(pass: GPURenderPassEncoder, frame: Frame): void;
 	detach(): void;
 }
@@ -80,7 +79,6 @@ export async function createRenderer(canvas: HTMLCanvasElement, globe: number[],
 			const low = frame.eye.map((value, k) => value - high[k]!);
 			device.queue.writeBuffer(gpu.frame, 0, new Float32Array([...frameUniforms(camera), width, height, frame.zoom, 0, ...high, 0, ...low, 0]));
 			const encoder = device.createCommandEncoder();
-			for (const layer of layers) layer.prepare?.(encoder, frame);
 			const pass = encoder.beginRenderPass({
 				colorAttachments: [{ view: context.getCurrentTexture().createView(), clearValue: { r: background[0]!, g: background[1]!, b: background[2]!, a: 1 }, loadOp: 'clear', storeOp: 'store' }],
 				depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
