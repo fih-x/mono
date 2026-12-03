@@ -1,3 +1,4 @@
+import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
 import type { Config } from './config.ts';
 import type { Db } from './db.ts';
@@ -6,6 +7,7 @@ import { COOKIE_OPTIONS, startSession } from './session.ts';
 
 const FLOW_COOKIE = '__Host-mono_oauth';
 const FLOW_SECONDS = 10 * 60;
+const RATE_LIMIT = { max: 10, timeWindow: '1 minute' };
 const PARAMS = { type: 'object', properties: { provider: { enum: ['google', 'github'] } }, required: ['provider'] };
 const CALLBACK_QUERY = {
 	type: 'object',
@@ -17,14 +19,15 @@ type Route = { Params: { provider: ProviderName }; Querystring: { code: string; 
 
 // Google/GitHub may only create an account: an existing identity or email is sent to mono's own sign-in.
 export async function signupRoutes(app: FastifyInstance, options: { publicOrigin: string; db: Db; providers: Config['providers'] }) {
+	await app.register(rateLimit, { global: false });
 	const client = (provider: ProviderName) => ({ ...options.providers[provider], redirectUri: `${options.publicOrigin}/api/auth/oauth/${provider}/callback` });
 
-	app.get<Route>('/api/auth/oauth/:provider/start', { schema: { params: PARAMS } }, async (request, reply) => {
+	app.get<Route>('/api/auth/oauth/:provider/start', { schema: { params: PARAMS }, config: { rateLimit: RATE_LIMIT } }, async (request, reply) => {
 		const { url, state, verifier } = startAuthorization(request.params.provider, client(request.params.provider));
 		return reply.setCookie(FLOW_COOKIE, `${state}.${verifier}`, { ...COOKIE_OPTIONS, maxAge: FLOW_SECONDS }).redirect(url);
 	});
 
-	app.get<Route>('/api/auth/oauth/:provider/callback', { schema: { params: PARAMS, querystring: CALLBACK_QUERY } }, async (request, reply) => {
+	app.get<Route>('/api/auth/oauth/:provider/callback', { schema: { params: PARAMS, querystring: CALLBACK_QUERY }, config: { rateLimit: RATE_LIMIT } }, async (request, reply) => {
 		const { provider } = request.params;
 		const [state, verifier] = String(request.cookies[FLOW_COOKIE]).split('.');
 		reply.clearCookie(FLOW_COOKIE, COOKIE_OPTIONS);
