@@ -8,7 +8,8 @@ export const PRICING = {
 	minCredits: 50,
 };
 
+// Keenable requests: one fetch per source plus the report's web-sentiment search.
 export function reportPrice(urlCount: number) {
-	const costUsd = urlCount * PRICING.keenablePageUsd + PRICING.llmBudgetUsd;
+	const costUsd = (urlCount + 1) * PRICING.keenablePageUsd + PRICING.llmBudgetUsd;
 	return Math.max(PRICING.minCredits, Math.ceil(costUsd * (1 + PRICING.markup) * PRICING.creditsPerUsd));
 }

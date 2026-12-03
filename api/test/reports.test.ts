@@ -6,11 +6,12 @@ import { fakeDb, TEST_CONFIG } from './helpers.ts';
 
 const AUTH = { authorization: `Bearer ${'a'.repeat(43)}` };
 
-test('price = max(minimum, ceil((pages × page cost + LLM budget) × (1 + markup) × credits per dollar))', () => {
+test('price = max(minimum, ceil(((sources + 1 search) × request cost + LLM budget) × (1 + markup) × credits per dollar))', () => {
 	assert.equal(reportPrice(1), 50);
 	const saved = { ...PRICING };
-	Object.assign(PRICING, { llmBudgetUsd: 0.5 });
-	assert.equal(reportPrice(10), Math.ceil((10 * 0.004 + 0.5) * 1.3 * 100));
+	Object.assign(PRICING, { llmBudgetUsd: 0.06, minCredits: 0 });
+	assert.equal(reportPrice(10), 14); // ceil((11 × 0.004 + 0.06) × 1.3 × 100) = ceil(13.52); without the search it would be 13
+	assert.equal(reportPrice(10), Math.ceil((11 * 0.004 + 0.06) * 1.3 * 100));
 	Object.assign(PRICING, saved);
 });
 
