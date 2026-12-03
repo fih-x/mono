@@ -25,3 +25,20 @@ test('a quote needs an account and 1-10 distinct https sources with a query', as
 		assert.equal((await quote(bad)).statusCode, 400, JSON.stringify(bad).slice(0, 80));
 	}
 });
+
+test('reports are listed newest first without body, and read in full only by their own account', async () => {
+	const ROW = { id: '12', query: 'ice cream Oslo', sources: ['https://a.test'], price: '50', status: 'done', body: 'Report text', created_at: '2026-01-02 00:00:00' };
+	const statements: { sql: string; params: unknown[] }[] = [];
+	const app = buildApp(TEST_CONFIG, async (batch) => {
+		statements.push(...batch);
+		const [{ sql, params }] = batch as [{ sql: string; params: unknown[] }];
+		if (sql.includes('FROM access_tokens')) return { ok: true, results: [{ rows: [{ account_id: '7', auth_time: '2026-01-01 00:00:00' }] }] };
+		return { ok: true, results: [{ rows: params[0] === '12' && params[1] !== '7' ? [] : [ROW] }] };
+	}, { write() {} });
+	assert.deepEqual((await app.inject({ url: '/api/reports', headers: AUTH })).json(), [{ id: '12', query: 'ice cream Oslo', price: 50, status: 'done', createdAt: '2026-01-02T00:00:00Z' }]);
+	assert.match(String(statements.at(-1)?.sql), /WHERE account_id = \? ORDER BY id DESC$/);
+	assert.deepEqual((await app.inject({ url: '/api/reports/12', headers: AUTH })).json(), { id: '12', query: 'ice cream Oslo', sources: ['https://a.test'], price: 50, status: 'done', body: 'Report text', createdAt: '2026-01-02T00:00:00Z' });
+	assert.deepEqual(statements.at(-1)?.params, ['12', '7']);
+	assert.equal((await app.inject({ url: '/api/reports/12' })).statusCode, 401);
+	assert.equal((await app.inject({ url: '/api/reports/x', headers: AUTH })).statusCode, 400);
+});
