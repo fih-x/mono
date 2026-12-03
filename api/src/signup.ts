@@ -12,10 +12,9 @@ const PARAMS = { type: 'object', properties: { provider: { enum: ['google', 'git
 const CALLBACK_QUERY = {
 	type: 'object',
 	properties: { code: { type: 'string', minLength: 1, maxLength: 2048 }, state: { type: 'string', minLength: 43, maxLength: 43 } },
-	required: ['code', 'state'],
 };
 
-type Route = { Params: { provider: ProviderName }; Querystring: { code: string; state: string } };
+type Route = { Params: { provider: ProviderName }; Querystring: { code?: string; state?: string } };
 
 // Google/GitHub may only create an account: an existing identity or email is sent to mono's own sign-in.
 export async function signupRoutes(app: FastifyInstance, options: { publicOrigin: string; db: Db; providers: Config['providers'] }) {
@@ -24,14 +23,16 @@ export async function signupRoutes(app: FastifyInstance, options: { publicOrigin
 
 	app.get<Route>('/api/auth/oauth/:provider/start', { schema: { params: PARAMS }, config: { rateLimit: RATE_LIMIT } }, async (request, reply) => {
 		const { url, state, verifier } = startAuthorization(request.params.provider, client(request.params.provider));
-		return reply.setCookie(FLOW_COOKIE, `${state}.${verifier}`, { ...COOKIE_OPTIONS, maxAge: FLOW_SECONDS }).redirect(url);
+		return reply.setCookie(FLOW_COOKIE, `${request.params.provider}.${state}.${verifier}`, { ...COOKIE_OPTIONS, maxAge: FLOW_SECONDS }).redirect(url);
 	});
 
 	app.get<Route>('/api/auth/oauth/:provider/callback', { schema: { params: PARAMS, querystring: CALLBACK_QUERY }, config: { rateLimit: RATE_LIMIT } }, async (request, reply) => {
 		const { provider } = request.params;
-		const [state, verifier] = String(request.cookies[FLOW_COOKIE]).split('.');
+		const [flowProvider, state, verifier] = String(request.cookies[FLOW_COOKIE]).split('.');
 		reply.clearCookie(FLOW_COOKIE, COOKIE_OPTIONS);
-		if (verifier === undefined || state !== request.query.state) return reply.code(400).send({ error: 'invalid_state' });
+		// The provider answers ?error=… without a code when the user declines or it fails.
+		if (request.query.code === undefined) return reply.redirect('/app/sign-in?error=provider_error');
+		if (flowProvider !== provider || verifier === undefined || state !== request.query.state) return reply.code(400).send({ error: 'invalid_state' });
 		const profile = await fetchProfile(provider, client(provider), request.query.code, verifier);
 		if (profile === null) return reply.code(400).send({ error: 'unverified_email' });
 		const outcome = await options.db([

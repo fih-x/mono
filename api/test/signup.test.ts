@@ -6,8 +6,8 @@ import { TEST_CONFIG } from './helpers.ts';
 
 const GOOGLE_USERINFO = 'https://openidconnect.googleapis.com/v1/userinfo';
 
-// Runs start, then the provider redirect back to the callback with the given state.
-async function signup(insert: Outcome, state?: string) {
+// Runs a Google start, then the provider redirect back to `callbackProvider`'s callback with the given state (or `query`).
+async function signup(insert: Outcome, state?: string, callbackProvider = 'google', query?: string) {
 	const statements: Statement[] = [];
 	const lines: string[] = [];
 	const db: Db = async (batch) => (statements.push(...batch), statements.length > 2 ? { ok: true, results: [{}] } : insert);
@@ -15,8 +15,8 @@ async function signup(insert: Outcome, state?: string) {
 	const app = buildApp(TEST_CONFIG, db, { write: (line) => lines.push(line) });
 	const start = await app.inject({ url: '/api/auth/oauth/google/start' });
 	const flow = String(start.headers['set-cookie']).split(';')[0] ?? '';
-	const query = `code=CODE_SENTINEL&state=${state ?? new URL(String(start.headers.location)).searchParams.get('state')}`;
-	const callback = await app.inject({ url: `/api/auth/oauth/google/callback?${query}`, headers: { cookie: flow } });
+	const flowState = state ?? new URL(String(start.headers.location)).searchParams.get('state');
+	const callback = await app.inject({ url: `/api/auth/oauth/${callbackProvider}/callback?${query ?? `code=CODE_SENTINEL&state=${flowState}`}`, headers: { cookie: flow } });
 	return { start, callback, statements, log: lines.join('') };
 }
 
@@ -28,9 +28,21 @@ test('callback with a state other than the flow cookie creates nothing', async (
 	assert.equal(statements.length, 0);
 });
 
+test('a flow cookie from another provider creates nothing', async () => {
+	const { callback, statements } = await signup(CREATED, undefined, 'github');
+	assert.deepEqual([callback.statusCode, statements.length], [400, 0]);
+});
+
+test('a provider error callback clears the flow cookie and goes to sign-in', async () => {
+	const { callback, statements } = await signup(CREATED, undefined, 'google', 'error=access_denied');
+	assert.equal(callback.headers.location, '/app/sign-in?error=provider_error');
+	assert.match(String(callback.headers['set-cookie']), /^__Host-mono_oauth=;.*Expires=Thu, 01 Jan 1970/);
+	assert.equal(statements.length, 0);
+});
+
 test('signup creates account and identity, starts a session, and logs no secrets', async () => {
 	const { start, callback, statements, log } = await signup(CREATED);
-	assert.match(String(start.headers['set-cookie']), /^__Host-mono_oauth=[\w-]{43}\.[\w-]{43}; Max-Age=600; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
+	assert.match(String(start.headers['set-cookie']), /^__Host-mono_oauth=google\.[\w-]{43}\.[\w-]{43}; Max-Age=600; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
 	assert.equal(callback.headers.location, '/app/security');
 	assert.deepEqual(statements.map((statement) => statement.params), [['a@x.test'], ['google', 'g1'], [statements[2]?.params[0] ?? '', '7']]);
 	assert.match(String(callback.headers['set-cookie']), /__Host-mono_session=/);
