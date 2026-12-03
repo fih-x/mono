@@ -23,7 +23,11 @@ export const credits: FastifyPluginAsync<CreditsOptions> = async (app, { db, web
 			headers: { 'x-api-key': apiKey, 'content-type': 'application/json' },
 			body: JSON.stringify({ product_id: request.body.product_id, success_url: `${publicOrigin}/app/`, metadata: { account_id: request.accountId } }),
 		});
-		if (!response.ok) throw new Error(`creem answered ${response.status}`);
+		if (!response.ok) {
+			// A Creem refusal is an upstream failure, not ours: log its status only and answer 502.
+			request.log.warn({ status: response.status }, 'creem refused the checkout');
+			return reply.code(502).send({ error: 'checkout_unavailable' });
+		}
 		return { checkout_url: ((await response.json()) as { checkout_url: string }).checkout_url };
 	});
 };
