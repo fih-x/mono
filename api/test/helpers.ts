@@ -9,6 +9,8 @@ export const TEST_CONFIG: Config & CreditsConfig = {
 	databaseToken: 'database-token',
 	webhookSecret: 'webhook-secret',
 	products: new Map(),
+	apiBase: 'https://creem.test',
+	apiKey: 'creem-key',
 };
 
 // Records every statement and answers each with the given rows.
