@@ -1,5 +1,5 @@
 # The whole stack: `docker compose up --build`, then http://localhost:$PORT. Only back is published; mysql and database sit on
-# an internal network without internet access, and api also joins the default network to reach Google, GitHub and Creem.
+# an internal network without internet access, and api also joins the default network to reach Google and Creem.
 # Each container gets only the key files it needs, as compose secrets under /run/secrets.
 # For `npm run dev`, start only MySQL with its port: `docker compose -f docker-compose.yml -f compose.dev.yml up -d mysql`.
 x-mysql: &mysql
@@ -58,18 +58,15 @@ services:
       API_HOST: 0.0.0.0
       API_PORT: '3100'
       PUBLIC_ORIGIN: http://localhost:${PORT:?set PORT in .env}
-      PRODUCT_NAME: ${PRODUCT_NAME:?set PRODUCT_NAME in .env}
       DATABASE_URL: http://${INTERNAL_NET}.10:3101
       DATABASE_TOKEN_FILE: /run/secrets/database-token
       GOOGLE_CLIENT_ID_FILE: /run/secrets/google-client-id
       GOOGLE_CLIENT_SECRET_FILE: /run/secrets/google-client-secret
-      GITHUB_CLIENT_ID_FILE: /run/secrets/github-client-id
-      GITHUB_CLIENT_SECRET_FILE: /run/secrets/github-client-secret
       CREEM_PRODUCTS: ${CREEM_PRODUCTS:?set CREEM_PRODUCTS in .env}
       CREEM_API_BASE: https://test-api.creem.io
       CREEM_API_KEY_FILE: /run/secrets/creem-test-api-key
       CREEM_WEBHOOK_SECRET_FILE: /run/secrets/creem-test-webhook-secret
-    secrets: [database-token, google-client-id, google-client-secret, github-client-id, github-client-secret, creem-test-api-key, creem-test-webhook-secret]
+    secrets: [database-token, google-client-id, google-client-secret, creem-test-api-key, creem-test-webhook-secret]
     networks: [internal, default]
     depends_on: [database]
 
@@ -97,10 +94,6 @@ secrets:
     file: ${KEYS_DIR:?set KEYS_DIR in .env}/google-client-id.txt
   google-client-secret:
     file: ${KEYS_DIR:?set KEYS_DIR in .env}/google-client-secret.txt
-  github-client-id:
-    file: ${KEYS_DIR:?set KEYS_DIR in .env}/github-client-id.txt
-  github-client-secret:
-    file: ${KEYS_DIR:?set KEYS_DIR in .env}/github-client-secret.txt
   creem-test-api-key:
     file: ${KEYS_DIR:?set KEYS_DIR in .env}/creem-test-api-key.txt
   creem-test-webhook-secret:

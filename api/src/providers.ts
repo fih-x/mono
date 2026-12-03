@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
-export type ProviderName = 'google' | 'github';
-type ProviderClient = { clientId: string; clientSecret: string; redirectUri: string; userAgent: string };
+export type ProviderName = 'google';
+type ProviderClient = { clientId: string; clientSecret: string; redirectUri: string };
 type Profile = { subject: string; email: string };
 
 const PROVIDERS = {
@@ -9,11 +9,6 @@ const PROVIDERS = {
 		authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
 		tokenUrl: 'https://oauth2.googleapis.com/token',
 		scope: 'openid email',
-	},
-	github: {
-		authorizeUrl: 'https://github.com/login/oauth/authorize',
-		tokenUrl: 'https://github.com/login/oauth/access_token',
-		scope: 'user:email',
 	},
 };
 
@@ -49,20 +44,12 @@ export async function fetchProfile(provider: ProviderName, client: ProviderClien
 	});
 	const token = (await response.json()) as { access_token?: string };
 	if (token.access_token === undefined) return null;
-	return provider === 'google' ? googleProfile(token.access_token) : githubProfile(token.access_token, client.userAgent);
+	return googleProfile(token.access_token);
 }
 
 async function googleProfile(accessToken: string): Promise<Profile | null> {
 	const info = (await getJson('https://openidconnect.googleapis.com/v1/userinfo', { authorization: `Bearer ${accessToken}` })) as { sub: string; email: string; email_verified: boolean };
 	return info.email_verified ? { subject: info.sub, email: info.email } : null;
-}
-
-async function githubProfile(accessToken: string, userAgent: string): Promise<Profile | null> {
-	const headers = { authorization: `Bearer ${accessToken}`, accept: 'application/vnd.github+json', 'user-agent': userAgent };
-	const user = (await getJson('https://api.github.com/user', headers)) as { id: number };
-	const emails = (await getJson('https://api.github.com/user/emails', headers)) as { email: string; primary: boolean; verified: boolean }[];
-	const primary = emails.find((entry) => entry.primary && entry.verified);
-	return primary ? { subject: String(user.id), email: primary.email } : null;
 }
 
 async function getJson(url: string, headers: Record<string, string>): Promise<unknown> {

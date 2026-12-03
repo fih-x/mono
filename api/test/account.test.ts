@@ -7,7 +7,7 @@ import { TEST_CONFIG } from './helpers.ts';
 const AUTH = { authorization: `Bearer ${'a'.repeat(43)}` };
 const EMAIL = 'email-sentinel@example.com';
 const ACCOUNT = { id: '7', email: EMAIL, display_name: 'Ada', created_at: '2026-01-01 00:00:00' };
-const IDENTITY = { provider: 'github', created_at: '2026-01-01 00:00:00' };
+const IDENTITY = { provider: 'google', created_at: '2026-01-01 00:00:00' };
 
 const utc = (msAgo: number) => new Date(Date.now() - msAgo).toISOString().slice(0, 19).replace('T', ' ');
 
@@ -37,7 +37,7 @@ test('GET returns the caller account with identities, dates in ISO 8601', async 
 		email: EMAIL,
 		name: 'Ada',
 		createdAt: '2026-01-01T00:00:00Z',
-		identities: [{ provider: 'github', createdAt: '2026-01-01T00:00:00Z' }],
+		identities: [{ provider: 'google', createdAt: '2026-01-01T00:00:00Z' }],
 	});
 	assert.ok(statements.slice(1).every((statement) => statement.params[0] === '7'));
 });

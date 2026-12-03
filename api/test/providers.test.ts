@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mock, test } from 'node:test';
 import { fetchProfile, startAuthorization } from '../src/providers.ts';
 
-const CLIENT = { clientId: 'id', clientSecret: 'secret', redirectUri: 'https://example.test/api/auth/oauth/google/callback', userAgent: 'example' };
+const CLIENT = { clientId: 'id', clientSecret: 'secret', redirectUri: 'https://example.test/api/auth/oauth/google/callback' };
 
 test('authorization URL carries state and an S256 challenge of the verifier', () => {
 	const { url, state, verifier } = startAuthorization('google', CLIENT);
@@ -16,9 +16,9 @@ test('authorization URL carries state and an S256 challenge of the verifier', ()
 
 // Answers the token endpoint with an access token and each userinfo URL with its canned body.
 function fakeProvider(bodies: Record<string, unknown>) {
-	const requests: { url: string; body: string; userAgent: unknown }[] = [];
+	const requests: { url: string; body: string }[] = [];
 	mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
-		requests.push({ url, body: String(init.body), userAgent: (init.headers as Record<string, string>)['user-agent'] });
+		requests.push({ url, body: String(init.body) });
 		return Response.json(bodies[url] ?? { access_token: 'provider-token' });
 	});
 	return requests;
@@ -30,10 +30,4 @@ test('only a verified provider email yields a profile', async () => {
 	assert.match(requests[0]?.body ?? '', /code_verifier=verifier/);
 	fakeProvider({ 'https://openidconnect.googleapis.com/v1/userinfo': { sub: 'g1', email: 'a@x.test', email_verified: false } });
 	assert.equal(await fetchProfile('google', CLIENT, 'code', 'verifier'), null);
-	const emails = [{ email: 'old@x.test', primary: false, verified: true }, { email: 'b@x.test', primary: true, verified: false }];
-	fakeProvider({ 'https://api.github.com/user': { id: 42 }, 'https://api.github.com/user/emails': emails });
-	assert.equal(await fetchProfile('github', CLIENT, 'code', 'verifier'), null);
-	const github = fakeProvider({ 'https://api.github.com/user': { id: 42 }, 'https://api.github.com/user/emails': [{ ...emails[1], verified: true }] });
-	assert.deepEqual(await fetchProfile('github', CLIENT, 'code', 'verifier'), { subject: '42', email: 'b@x.test' });
-	assert.deepEqual(github.slice(1).map((request) => request.userAgent), ['example', 'example']);
 });

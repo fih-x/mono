@@ -4,10 +4,9 @@ import type { Db, Row, Statement } from '../src/db.ts';
 export const TEST_CONFIG: Config = {
 	port: 0,
 	publicOrigin: 'https://example.test',
-	productName: 'example',
 	databaseUrl: 'http://database.test',
 	databaseToken: 'database-token',
-	providers: { google: { clientId: 'google-id', clientSecret: 'google-secret' }, github: { clientId: 'github-id', clientSecret: 'github-secret' } },
+	providers: { google: { clientId: 'google-id', clientSecret: 'google-secret' } },
 	webhookSecret: 'webhook-secret',
 	products: new Map(),
 	apiBase: 'https://creem.test',

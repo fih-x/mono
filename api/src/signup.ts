@@ -8,7 +8,7 @@ import { COOKIE_OPTIONS, startSession } from './session.ts';
 const FLOW_COOKIE = '__Host-oauth';
 const FLOW_SECONDS = 10 * 60;
 const RATE_LIMIT = { max: 10, timeWindow: '1 minute' };
-const PARAMS = { type: 'object', properties: { provider: { enum: ['google', 'github'] } }, required: ['provider'] };
+const PARAMS = { type: 'object', properties: { provider: { enum: ['google'] } }, required: ['provider'] };
 const CALLBACK_QUERY = {
 	type: 'object',
 	properties: { code: { type: 'string', minLength: 1, maxLength: 2048 }, state: { type: 'string', minLength: 43, maxLength: 43 } },
@@ -16,11 +16,11 @@ const CALLBACK_QUERY = {
 
 type Route = { Params: { provider: ProviderName }; Querystring: { code?: string; state?: string } };
 
-// Google/GitHub sign in and sign up: a known identity logs in, an unknown one creates its account. Identities are matched by
+// Google signs in and signs up: a known identity logs in, an unknown one creates its account. Identities are matched by
 // (provider, subject) only, never by email; an email already used by another identity is sent to sign-in as account_exists.
-export async function signupRoutes(app: FastifyInstance, options: { publicOrigin: string; productName: string; db: Db; providers: Config['providers'] }) {
+export async function signupRoutes(app: FastifyInstance, options: { publicOrigin: string; db: Db; providers: Config['providers'] }) {
 	await app.register(rateLimit, { global: false });
-	const client = (provider: ProviderName) => ({ ...options.providers[provider], redirectUri: `${options.publicOrigin}/api/auth/oauth/${provider}/callback`, userAgent: options.productName });
+	const client = (provider: ProviderName) => ({ ...options.providers[provider], redirectUri: `${options.publicOrigin}/api/auth/oauth/${provider}/callback` });
 
 	app.get<Route>('/api/auth/oauth/:provider/start', { schema: { params: PARAMS }, config: { rateLimit: RATE_LIMIT } }, async (request, reply) => {
 		const { url, state, verifier } = startAuthorization(request.params.provider, client(request.params.provider));

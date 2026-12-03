@@ -37,11 +37,6 @@ test('callback with a state other than the flow cookie creates nothing', async (
 	assert.equal(statements.length, 0);
 });
 
-test('a flow cookie from another provider creates nothing', async () => {
-	const { callback, statements } = await signup(CREATED, undefined, 'github');
-	assert.deepEqual([callback.statusCode, statements.length], [400, 0]);
-});
-
 test('a provider error callback clears the flow cookie and goes to sign-in', async () => {
 	const { callback, statements } = await signup(CREATED, undefined, 'google', 'error=access_denied');
 	assert.equal(callback.headers.location, '/app/sign-in?error=provider_error');
@@ -84,6 +79,6 @@ test('an email already used by another identity is sent to sign-in without a ses
 test('signup start is rate-limited per client', async () => {
 	const app = buildApp(TEST_CONFIG, async () => ({ ok: true, results: [] }), { write() {} });
 	const codes = [];
-	for (let i = 0; i < 11; i++) codes.push((await app.inject({ url: '/api/auth/oauth/github/start' })).statusCode);
+	for (let i = 0; i < 11; i++) codes.push((await app.inject({ url: '/api/auth/oauth/google/start' })).statusCode);
 	assert.deepEqual([codes[9], codes[10]], [302, 429]);
 });
