@@ -51,10 +51,25 @@ export interface Report {
 	markdown: string;
 }
 
+// One source a search read: what it is, where it comes from, what it returned, and where to check it.
+export interface Source {
+	name: string;
+	detail: string;
+	result: string;
+	url: string;
+}
+
+// What a search did, shown after it: the sources it read and what it left out, each with a count or reason.
+export interface Searched {
+	meta: string;
+	sources: Source[];
+	rest: Fact[];
+}
+
 export interface SearchData {
 	parsed: Fact[];
 	candidates: Candidate[];
-	fuzzy: { intro: string; results: Result[]; sourcesIntro: string; sources: DataSource[] };
-	deep: { intro: string; findings: Findings[]; outro: string };
+	fuzzy: { intro: string; results: Result[]; searched: Searched; sourcesIntro: string; sources: DataSource[] };
+	deep: { intro: string; findings: Findings[]; checked: Searched; outro: string };
 	reports: Report[];
 }

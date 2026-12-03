@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Attachment, Fact, Message } from '../search.ts';
+import type { Attachment, Fact, Message, Searched } from '../search.ts';
 import { Icon } from './Icon.tsx';
 import { Answer } from './Answer.tsx';
 
@@ -24,6 +24,26 @@ export function Stage({ number, title, done, summary, onOpen, children }: { numb
 					{children}
 				</>
 			)}
+		</section>
+	);
+}
+
+// After a search: every source it read with what it returned, then what it left out, so the result can be checked.
+export function SearchReport({ title, restTitle, searched }: { title: string; restTitle: string; searched: Searched }) {
+	if (searched.sources.length === 0) return null;
+	return (
+		<section className="card searched">
+			<p className="head"><span className="label">{title}</span><span className="label muted">{searched.meta}</span></p>
+			<ul>
+				{searched.sources.map((source) => (
+					<li key={source.name}>
+						<span><span className="title">{source.name}</span><span className="muted">{source.detail}</span></span>
+						<span className="mono">{source.result}</span>
+						<a href={source.url} target="_blank" rel="noreferrer" className="muted" aria-label={`open ${source.name}`}><Icon name="arrow-up-right" /></a>
+					</li>
+				))}
+			</ul>
+			{searched.rest.length === 0 ? null : <><p className="label">{restTitle}</p><Facts facts={searched.rest} /></>}
 		</section>
 	);
 }
