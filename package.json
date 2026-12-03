@@ -10,6 +10,7 @@
   ],
   "scripts": {
     "prepare": "husky",
+    "dev": "node --env-file=.env scripts/dev.mjs",
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },

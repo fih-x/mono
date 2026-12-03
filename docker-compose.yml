@@ -1,0 +1,19 @@
+# Local development database: `docker compose up -d`, then `npm run dev`.
+services:
+  mysql:
+    image: mysql:8.4
+    ports:
+      - 127.0.0.1:${MYSQL_PORT:?set MYSQL_PORT in .env}:3306
+    environment:
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql-root-password
+    secrets:
+      - mysql-root-password
+    volumes:
+      - mysql:/var/lib/mysql
+
+secrets:
+  mysql-root-password:
+    file: ${KEYS_DIR:?set KEYS_DIR in .env}/mysql-root-password.txt
+
+volumes:
+  mysql:

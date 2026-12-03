@@ -1,0 +1,63 @@
+// `npm run dev`: provisions and migrates the compose MySQL, runs database, api and back under `node --watch`, and rebuilds
+// front and landing on change, with prefixed logs. Settings come from .env (see .env.example); every secret is a file in KEYS_DIR.
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, watch, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const required = (name) => process.env[name] || (console.error(`${name} is required in .env`), process.exit(1));
+const KEYS = resolve(required('KEYS_DIR'));
+const KEY_FILES = ['mysql-root-password', 'mysql-migrate-password', 'mysql-app-password', 'database-token', 'google-client-id', 'google-client-secret', 'github-client-id', 'github-client-secret', 'creem-test-api-key', 'creem-test-webhook-secret'];
+const MISSING = KEY_FILES.filter((name) => !existsSync(`${KEYS}/${name}.txt`));
+if (MISSING.length > 0) {
+	console.error(`Missing in ${KEYS}: ${MISSING.map((name) => `${name}.txt`).join(', ')}`);
+	process.exit(1);
+}
+
+const PORT = required('PORT');
+const COLORS = [36, 35, 33, 32, 34];
+const key = (name) => `${KEYS}/${name}.txt`;
+const MYSQL = { MYSQL_HOST: '127.0.0.1', MYSQL_PORT: required('MYSQL_PORT'), MYSQL_DATABASE: 'mono', MYSQL_PUBLIC_KEY_FILE: resolve('.dev/mysql-public-key.pem') };
+const inMysql = (...args) => spawnSync('docker', ['compose', 'exec', '-T', 'mysql', ...args], { encoding: 'utf8' });
+const npm = (workspace, script, env) => spawnSync('npm', ['run', '-s', script, '-w', workspace], { stdio: 'inherit', env: { ...process.env, ...MYSQL, ...env } }).status === 0 || process.exit(1);
+
+// Wait for MySQL on TCP, then pin its RSA public key, which database/ needs for password auth without TLS.
+for (let attempt = 0; inMysql('mysqladmin', 'ping', '-h127.0.0.1', '--silent').status !== 0; attempt++) {
+	if (attempt === 60) throw new Error('MySQL is not up: run `docker compose up -d`');
+	await new Promise((done) => setTimeout(done, 1000));
+}
+mkdirSync('.dev', { recursive: true });
+writeFileSync(MYSQL.MYSQL_PUBLIC_KEY_FILE, inMysql('cat', '/var/lib/mysql/public_key.pem').stdout);
+npm('database', 'provision', { MYSQL_USER: 'root', MYSQL_PASSWORD_FILE: key('mysql-root-password'), MYSQL_MIGRATE_PASSWORD_FILE: key('mysql-migrate-password'), MYSQL_APP_PASSWORD_FILE: key('mysql-app-password') });
+npm('database', 'migrate', { MYSQL_USER: 'mono_migrate', MYSQL_PASSWORD_FILE: key('mysql-migrate-password') });
+npm('front', 'build');
+npm('landing', 'build');
+
+const log = (name, index) => (chunk) => String(chunk).trimEnd().split('\n').forEach((line) => console.log(`\x1b[${COLORS[index]}m[${name}]\x1b[0m ${line}`));
+const SERVICES = {
+	database: ['database/src/main.ts', { ...MYSQL, MYSQL_USER: 'mono_app', MYSQL_PASSWORD_FILE: key('mysql-app-password'), DATABASE_LISTEN_HOST: '127.0.0.1', DATABASE_LISTEN_PORT: '3101', DATABASE_TOKEN_FILE: key('database-token') }],
+	api: ['api/src/server.ts', {
+		API_PORT: '3100', PUBLIC_ORIGIN: `http://localhost:${PORT}`, DATABASE_URL: 'http://127.0.0.1:3101', DATABASE_TOKEN_FILE: key('database-token'),
+		GOOGLE_CLIENT_ID_FILE: key('google-client-id'), GOOGLE_CLIENT_SECRET_FILE: key('google-client-secret'), GITHUB_CLIENT_ID_FILE: key('github-client-id'), GITHUB_CLIENT_SECRET_FILE: key('github-client-secret'),
+		CREEM_API_BASE: 'https://test-api.creem.io', CREEM_API_KEY_FILE: key('creem-test-api-key'), CREEM_WEBHOOK_SECRET_FILE: key('creem-test-webhook-secret'),
+	}],
+	back: ['back/src/main.ts', { PORT, API_URL: 'http://127.0.0.1:3100' }],
+};
+const CHILDREN = Object.entries(SERVICES).map(([name, [entry, env]], index) => {
+	const child = spawn(process.execPath, ['--import', 'tsx', '--watch', entry], { env: { ...process.env, ...env } });
+	child.stdout.on('data', log(name, index));
+	child.stderr.on('data', log(name, index));
+	return child;
+});
+process.on('SIGINT', () => {
+	CHILDREN.forEach((child) => child.kill());
+	process.exit(130);
+});
+
+// back serves front/dist and landing/dist: rebuild them when their sources change.
+[['front', 3], ['landing', 4]].forEach(([workspace, index]) => {
+	let pending;
+	watch(`${workspace}/src`, { recursive: true }, () => {
+		clearTimeout(pending);
+		pending = setTimeout(() => log(workspace, index)(spawnSync('npm', ['run', '-s', 'build', '-w', workspace], { encoding: 'utf8' }).status === 0 ? 'rebuilt' : 'build failed'), 200);
+	});
+});
