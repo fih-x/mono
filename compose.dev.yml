@@ -1,5 +1,7 @@
-# For `pnpm run dev`: publish MySQL on the host so the watch-mode services can reach it.
+# For `pnpm run dev`: publish MySQL on the host so the watch-mode services can reach it. A container only on the internal
+# network cannot publish ports, so here MySQL also joins the default network.
 services:
   mysql:
     ports:
       - 127.0.0.1:${MYSQL_PORT:?set MYSQL_PORT in .env}:3306
+    networks: [internal, default]

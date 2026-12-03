@@ -4,7 +4,7 @@
   "packageManager": "pnpm@10.34.9",
   "scripts": {
     "prepare": "husky",
-    "dev": "node --env-file=.env scripts/dev.mjs",
+    "dev": "node scripts/dev.mjs",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
   },
