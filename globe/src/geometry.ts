@@ -21,8 +21,8 @@ const unit = (v: Vec3): Vec3 => scale(v, 1 / Math.sqrt(dot(v, v)));
 export function cameraFrame(camera: Camera): [Vec3, Vec3, Vec3, Vec3] {
 	const position = scale(toSphere(camera.lon, camera.lat), 1 + camera.altitude);
 	const forward = unit(scale(position, -1));
-	const right = unit(cross(forward, [0, 1, 0]));
-	return [position, forward, right, cross(right, forward)];
+	const right = unit(cross([0, 1, 0], forward));
+	return [position, forward, right, cross(forward, right)];
 }
 
 // The tiles at zoom z that a 17×17 grid of view rays hits on the sphere.
@@ -56,4 +56,21 @@ export function tileSegments(z: number, x: number, y: number, layers: Map<string
 		}
 	}
 	return { center, segments: new Float32Array(values) };
+}
+
+// The frame uniforms for the shaders, camera-relative (camera at the origin): the view-projection matrix (column-major),
+// then the camera position with the occluder radius, right × tan·aspect, up × tan, and forward.
+export function frameUniforms(camera: Camera): Float32Array {
+	const [position, forward, right, up] = cameraFrame(camera);
+	const [f, near] = [1 / Math.tan(camera.fov / 2), camera.altitude / 2];
+	const far = Math.sqrt((1 + camera.altitude) ** 2 - 1) + 1;
+	const view = [right, up, scale(forward, -1)];
+	const projection = [[f / camera.aspect, 0, 0, 0], [0, f, 0, 0], [0, 0, far / (near - far), (near * far) / (near - far)], [0, 0, -1, 0]];
+	const matrix = new Float32Array(16);
+	for (let column = 0; column < 4; column++) for (let row = 0; row < 4; row++) {
+		matrix[column * 4 + row] = column === 3 ? projection[row]![3]! : projection[row]!.slice(0, 3).reduce((sum, value, k) => sum + value * view[k]![column]!, 0);
+	}
+	const half = Math.tan(camera.fov / 2);
+	// The occluder sits just inside the surface so the lines on it win the depth test.
+	return new Float32Array([...matrix, ...position, 1 - 1e-3 * camera.altitude, ...scale(right, half * camera.aspect), 0, ...scale(up, half), 0, ...forward, 0]);
 }

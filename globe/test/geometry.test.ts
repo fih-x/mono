@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tileSegments, toSphere, visibleTiles } from '../src/geometry.ts';
+import { frameUniforms, tileSegments, toSphere, visibleTiles } from '../src/geometry.ts';
 import { lonLatOf, tileKey, tileOf } from '../src/tiles.ts';
 
 const EARTH_RADIUS_M = 6371008.8;
@@ -32,4 +32,17 @@ test('the view sees the tile under the camera and nothing on the far side', () =
 test('a far view keeps only tiles the rays actually hit', () => {
 	const tiles = visibleTiles({ lon: 0, lat: 0, altitude: 3, fov: Math.PI / 4, aspect: 1.5 }, 2);
 	assert.ok([...tiles].every((key) => /^2\/[0-3]\/[0-3]$/.test(key)), [...tiles].join(' '));
+});
+
+test('the view is centred under the camera, east is right, north is up, and depth stays in range', () => {
+	const m = frameUniforms({ lon: 13.4, lat: 52.5, altitude: 0.5, fov: Math.PI / 4, aspect: 1.5 });
+	const ndc = (lon: number, lat: number) => {
+		const p = toSphere(lon, lat).map((value, k) => value - m[16 + k]!);
+		const clip = [0, 1, 2, 3].map((row) => m[row]! * p[0]! + m[4 + row]! * p[1]! + m[8 + row]! * p[2]! + m[12 + row]!);
+		return clip.slice(0, 3).map((value) => value / clip[3]!);
+	};
+	const [centre, east, north] = [ndc(13.4, 52.5), ndc(17, 52.5), ndc(13.4, 56)];
+	assert.ok(Math.abs(centre[0]!) < 1e-6 && Math.abs(centre[1]!) < 1e-6 && centre[2]! > 0 && centre[2]! < 1, centre.join(' '));
+	assert.ok(east[0]! > 0.05 && Math.abs(east[1]!) < Math.abs(east[0]!), `east ${east.join(' ')}`);
+	assert.ok(north[1]! > 0.05 && Math.abs(north[0]!) < 1e-6, `north ${north.join(' ')}`);
 });
