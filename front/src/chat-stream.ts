@@ -1,4 +1,5 @@
 import { api } from './api.ts';
+import type { Message } from './search.ts';
 
 // A Map, not an object literal, so an unexpected stop reason cannot match an inherited key.
 export const NOTICES = new Map([
@@ -31,4 +32,9 @@ export async function sendChat(message: string, onText: (text: string) => void):
 	const res = await api('POST', '/api/chat', { message });
 	if (!res.ok) return { accepted: false, stop: res.status === 402 ? 'insufficient_credits' : 'error' };
 	return { accepted: true, stop: await readChat(res.body!, onText) };
+}
+
+// The stored conversation (GET /api/chat, opening question first) as the region page's thread lines.
+export function historyMessages(turns: { role: Message['role']; content: string }[]): Message[] {
+	return turns.map((turn) => ({ role: turn.role, text: turn.content }));
 }
