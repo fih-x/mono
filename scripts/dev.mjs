@@ -10,6 +10,9 @@ if (!existsSync('.env')) {
 	process.exit(1);
 }
 process.loadEnvFile('.env');
+// api talks to api.anthropic.com: a base URL inherited from the shell (a Claude Code session exports its own proxy) would send
+// the chat's requests, with the dev key, somewhere else.
+delete process.env.ANTHROPIC_BASE_URL;
 const required = (name) => process.env[name] || (console.error(`${name} is required in .env`), process.exit(1));
 const KEYS = resolve(required('KEYS_DIR'));
 const KEY_FILES = ['mysql-root-password', 'mysql-migrate-password', 'mysql-app-password', 'database-token', 'google-client-id', 'google-client-secret', 'creem-test-api-key', 'creem-test-webhook-secret', 'anthropic-api-key', 'keenable-api-key'];
