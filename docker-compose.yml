@@ -81,6 +81,8 @@ services:
       PORT: ${PORT}
       PRODUCT_NAME: ${PRODUCT_NAME}
       API_URL: http://api:3100
+      # Clients on the published port arrive from the network gateway: X-Forwarded-For is taken from private peers only.
+      TRUST_PROXY: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
     ports:
       - 127.0.0.1:${PORT}:${PORT}
     networks: [default]

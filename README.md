@@ -33,7 +33,9 @@ This starts MySQL in Docker, provisions and migrates it, runs database, api and 
 landing on change. Open http://localhost:8020 (`PORT` in `.env`).
 
 To run the whole stack in containers instead: `docker compose up --build` (set `INTERNAL_NET` in `.env` to a free private /24
-prefix; each checkout on one machine needs its own).
+prefix; each checkout on one machine needs its own). back is published on 127.0.0.1 only: put a reverse proxy in front
+that sets `X-Forwarded-For` (Caddy and nginx do), because back takes the client address from it for every private peer
+(`TRUST_PROXY` in docker-compose.yml) and rate limits count per client address. Without one, all clients share one address.
 
 ## Stop and reset
 
