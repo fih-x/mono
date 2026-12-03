@@ -1,3 +1,85 @@
+/* Tokens of the Figma design (iteration 3). The fonts load only where installed: the CSP keeps Google Fonts out. */
+:root {
+	--background: #fafaf7;
+	--card: #f1f1ec;
+	--border: #e2e2dc;
+	--foreground: #0a0a0a;
+	--primary-foreground: #fafaf7;
+	--muted: #f1f1ec;
+	--muted-foreground: #6b6b66;
+	--secondary: #edede7;
+	--hover: #e4e4dd;
+	--sans: Inter, system-ui, sans-serif;
+	--mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	display: grid;
+	grid-template-columns: 690fr 692fr 56px;
+	height: 100vh;
+	margin: 0;
+	background: var(--background);
+	font: 14px/20px var(--sans);
+	color: var(--foreground);
+}
+
+p,
+h2,
+h3,
+ol,
+ul,
+dl,
+dd,
+fieldset {
+	margin: 0;
+	padding: 0;
+}
+
+ol,
+ul {
+	list-style: none;
+}
+
+.label {
+	font: 500 11px/16px var(--mono);
+	letter-spacing: 0.44px;
+	text-transform: uppercase;
+}
+
+.mono {
+	font: 12px/16px var(--mono);
+}
+
+.small {
+	font-size: 13px;
+	line-height: 18px;
+}
+
+.muted {
+	color: var(--muted-foreground);
+}
+
+.title {
+	font-weight: 500;
+}
+
+.visually-hidden,
+input[type='file'] {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+.icon {
+	flex: none;
+}
+
 body {
 	display: grid;
 	grid-template-columns: 48fr 52fr;
