@@ -1,4 +1,4 @@
-// What the search backend hands the region page. Until its API exists the page shows EXAMPLE (example.ts).
+// What the search backend hands the region page. Until its API is wired there, the page shows these empty.
 
 // One line of the chat: the assistant answers in plain text, the user in bubbles.
 export interface Message {

@@ -9,11 +9,17 @@ import { NOTICES, sendChat } from './chat-stream.ts';
 import { CandidateList, CandidateView } from './components/Candidates.tsx';
 import { Icon } from './components/Icon.tsx';
 import { Facts, Stage, Thread } from './components/Primitives.tsx';
-import { EXAMPLE, EXAMPLE_INPUT } from './example.ts';
-import type { Attachment, Candidate, Message } from './search.ts';
+import type { Attachment, Candidate, Message, SearchData } from './search.ts';
 
-// What the search found, and what the user typed, attached and chatted: the examples from the design until the API exists.
-const DATA = EXAMPLE;
+// What the search found: nothing until the search API (/api/search, /api/reports) is wired here. The stages say so instead of
+// showing example data; the chat already searches the web through Claude.
+const DATA: SearchData = {
+	parsed: [],
+	candidates: [],
+	fuzzy: { intro: 'The fuzzy search is not connected yet. Ask Claude in the chat below: it searches the web.', results: [], sourcesIntro: '', sources: [] },
+	deep: { intro: 'The deep search is not connected yet.', findings: [], outro: '' },
+	reports: [],
+};
 const STAGES = ['Region and requirements', 'Fuzzy search', 'Deep search', 'Candidate'];
 const LABELS = ['requirements', 'fuzzy search', 'deep search', 'candidate'];
 const OVERLAY = document.querySelector('#overlay')!;
@@ -27,9 +33,9 @@ function candidate(id: string): Candidate {
 // The chat column: region and requirements, then the fuzzy and the deep search, then one candidate. #map, left of it, is left empty for the globe.
 function RegionPage() {
 	const [stage, setStage] = useState(0);
-	const [region, setRegion] = useState(new URLSearchParams(location.search).get('region') ?? EXAMPLE_INPUT.region);
-	const [messages, setMessages] = useState<Message[][]>(EXAMPLE_INPUT.chats);
-	const [files, setFiles] = useState<Attachment[][]>(EXAMPLE_INPUT.files);
+	const [region, setRegion] = useState(new URLSearchParams(location.search).get('region') ?? '');
+	const [messages, setMessages] = useState<Message[][]>([[], [], [], []]);
+	const [files, setFiles] = useState<Attachment[][]>([[], [], [], []]);
 	const [sources, setSources] = useState(DATA.fuzzy.sources.map((source) => source.id));
 	const [selected, setSelected] = useState<Candidate>();
 	// Passages marked in candidate reports, for the chat to send along; each stays until removed.
@@ -79,7 +85,7 @@ function RegionPage() {
 	const next = [
 		{ hint: told ? `${DATA.parsed.length} requirements · ${files[0]!.length} files` : 'region and requirements', action: <button form="requirements" className="button primary">Continue to fuzzy search <Icon name="arrow-right" /></button> },
 		{ hint: '', action: <button type="button" className="button primary" onClick={() => setStage(2)}>{total > 0 ? <>Pay CHF {total} and run deep search <Icon name="lock" /></> : <>Run deep search <Icon name="arrow-right" /></>}</button> },
-		{ hint: '', action: <button type="button" className="button primary" onClick={() => open(DATA.candidates[0]!.id)}>Open candidate {DATA.candidates[0]!.index} <Icon name="arrow-right" /></button> },
+		{ hint: '', action: DATA.candidates.length === 0 ? null : <button type="button" className="button primary" onClick={() => open(DATA.candidates[0]!.id)}>Open candidate {DATA.candidates[0]!.index} <Icon name="arrow-right" /></button> },
 		{ hint: '', action: <button type="button" className="button outline" disabled>Download report <Icon name="file-text" /></button> },
 	][current]!;
 	return (
@@ -92,7 +98,7 @@ function RegionPage() {
 						<p className="label muted">Requirements</p>
 						<p>What does the site need? Size, access, utilities, zoning, budget, timeline. Write it out or attach briefs as PDF.</p>
 						{thread(0)}
-						{told ? <div className="card parsed"><p className="label muted">Parsed requirements</p><Facts facts={DATA.parsed} /></div> : null}
+						{told && DATA.parsed.length > 0 ? <div className="card parsed"><p className="label muted">Parsed requirements</p><Facts facts={DATA.parsed} /></div> : null}
 					</form>
 				</Stage>
 				{current < 1 ? null : (
@@ -107,8 +113,8 @@ function RegionPage() {
 								</li>
 							))}
 						</ol>
-						<p>{DATA.fuzzy.sourcesIntro}</p>
-						<fieldset className="card apis">
+						{DATA.fuzzy.sources.length === 0 ? null : <p>{DATA.fuzzy.sourcesIntro}</p>}
+						{DATA.fuzzy.sources.length === 0 ? null : <fieldset className="card apis">
 							<legend className="visually-hidden">APIs for the deep search</legend>
 							{DATA.fuzzy.sources.map((source) => (
 								<label key={source.id} className="api">
@@ -121,7 +127,7 @@ function RegionPage() {
 								</label>
 							))}
 							<p className="total"><span>Total for paid APIs</span><span className="mono">CHF {total}</span></p>
-						</fieldset>
+						</fieldset>}
 						{thread(1)}
 					</Stage>
 				)}
@@ -185,7 +191,7 @@ function RegionPage() {
 				</ol>,
 				RAIL,
 			)}
-			{createPortal(selected === undefined ? (current < 1 ? null : <CandidateList candidates={DATA.candidates} onSelect={(picked) => open(picked.id)} />) : <CandidateView candidate={selected} candidates={DATA.candidates} report={DATA.reports.find((report) => report.candidate === selected.id)} onSelect={setSelected} onClose={() => setSelected(undefined)} onQuote={(text) => setContext([...context, { candidate: selected.name, text }])} />, OVERLAY)}
+			{createPortal(selected === undefined ? (current < 1 || DATA.candidates.length === 0 ? null : <CandidateList candidates={DATA.candidates} onSelect={(picked) => open(picked.id)} />) : <CandidateView candidate={selected} candidates={DATA.candidates} report={DATA.reports.find((report) => report.candidate === selected.id)} onSelect={setSelected} onClose={() => setSelected(undefined)} onQuote={(text) => setContext([...context, { candidate: selected.name, text }])} />, OVERLAY)}
 		</>
 	);
 }
