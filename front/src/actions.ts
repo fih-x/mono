@@ -1,10 +1,10 @@
 import { api } from './api.ts';
 import { authorize } from './auth.ts';
 
-// A rejected name leaves the shown name as it was.
-export async function rename(name: string, shown: Element): Promise<void> {
+// The saved name, or undefined when api rejects it so the shown name stays as it was.
+export async function rename(name: string): Promise<string | undefined> {
 	const res = await api('PATCH', '/api/account', { name });
-	if (res.ok) shown.textContent = (await res.json()).name;
+	return res.ok ? (await res.json()).name : undefined;
 }
 
 export async function deleteAccount(): Promise<void> {
