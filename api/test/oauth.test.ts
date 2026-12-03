@@ -15,7 +15,7 @@ async function authorize(query: Record<string, string>, rows = [SESSION]) {
 }
 
 test('an unknown client or redirect_uri gets 400 and is never redirected to', async () => {
-	for (const bad of [{ client_id: 'evil' }, { redirect_uri: 'https://evil.test/app/callback' }, { redirect_uri: `${CALLBACK}/x` }]) {
+	for (const bad of [{ client_id: 'evil' }, { redirect_uri: 'https://evil.test/app/callback' }, { redirect_uri: `${CALLBACK}/x` }, { redirect_uri: `${TEST_CONFIG.publicOrigin}/app/globe/x` }, { redirect_uri: `${TEST_CONFIG.publicOrigin}/app/account` }]) {
 		const { response } = await authorize({ ...QUERY, ...bad });
 		assert.equal(response.statusCode, 400);
 		assert.equal(response.headers.location, undefined);
@@ -47,4 +47,11 @@ test('with a session, a code goes to the client and only its hash is stored, wit
 	assert.equal(location.searchParams.get('state'), 's1');
 	const code = String(location.searchParams.get('code'));
 	assert.deepEqual(statements[1]?.params, [hashToken(code), '7', CALLBACK, QUERY.code_challenge, SESSION.created_at]);
+});
+
+test('the globe page is the second registered redirect: its code goes back to it and is bound to it', async () => {
+	const globe = `${TEST_CONFIG.publicOrigin}/app/globe`;
+	const { location, statements } = await authorize({ ...QUERY, redirect_uri: globe });
+	assert.equal(`${location.origin}${location.pathname}`, globe);
+	assert.equal(statements[1]?.params[2], globe);
 });
