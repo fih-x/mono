@@ -1,0 +1,12 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const SRC = resolve(import.meta.dirname, '../src');
+
+test('html has no inline script, style or event handlers', () => {
+	for (const name of readdirSync(SRC).filter((name) => name.endsWith('.html'))) {
+		assert.doesNotMatch(readFileSync(resolve(SRC, name), 'utf8'), /<script(?![^>]*\ssrc=)|<style|\sstyle=|\son\w+=/i, name);
+	}
+});
