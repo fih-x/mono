@@ -64,3 +64,33 @@ export function stream<T>(wanted: Set<string>, cache: TileCache<T>, pending: Map
 		load(key, controller.signal);
 	}
 }
+
+const parentOf = (key: string): string => {
+	const [z, x, y] = key.split('/').map(Number) as [number, number, number];
+	return tileKey(z - 1, x >> 1, y >> 1);
+};
+const childrenOf = (key: string): string[] => {
+	const [z, x, y] = key.split('/').map(Number) as [number, number, number];
+	return [0, 1, 2, 3].map((k) => tileKey(z + 1, 2 * x + (k & 1), 2 * y + (k >> 1)));
+};
+
+// What to draw for the visible tiles, so the globe never goes blank while a new level of detail loads, in either
+// direction. A visible tile shows once all its visible siblings are loaded; until then the nearest loaded ancestor stands
+// in (zooming in). A visible tile that is not loaded yet shows its loaded children instead (zooming out).
+export function drawable(visible: Set<string>, loaded: (key: string) => boolean): Set<string> {
+	const draw = new Set<string>();
+	for (const key of visible) {
+		const siblings = key.startsWith('0/') ? [key] : childrenOf(parentOf(key)).filter((sibling) => visible.has(sibling));
+		if (siblings.every(loaded)) {
+			draw.add(key);
+			continue;
+		}
+		const children = childrenOf(key).filter(loaded);
+		let ancestor = key.startsWith('0/') ? key : parentOf(key);
+		while (!ancestor.startsWith('0/') && !loaded(ancestor)) ancestor = parentOf(ancestor);
+		if (!loaded(key) && children.length > 0) children.forEach((child) => draw.add(child));
+		else if (ancestor !== key && loaded(ancestor)) draw.add(ancestor);
+		else if (loaded(key)) draw.add(key);
+	}
+	return draw;
+}
