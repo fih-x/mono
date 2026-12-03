@@ -28,7 +28,7 @@ test('a full store doubles its capacity, keeps its records, and flushes them all
 	store.set('b', [2]);
 	store.flush();
 	store.set('c', [3]);
-	assert.equal(store.data.length, 4);
+	assert.deepEqual([store.data.length, store.count], [4, 3]);
 	assert.deepEqual(store.flush(), { grown: true, offset: 0, values: new Float32Array([1, 2, 3]) });
 	store.set('b', [5]);
 	assert.deepEqual(store.flush(), { grown: false, offset: 1, values: new Float32Array([5]) });
