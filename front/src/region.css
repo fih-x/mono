@@ -167,6 +167,48 @@ input[type='file'] {
 	color: var(--primary-foreground);
 }
 
+.candidates {
+	position: absolute;
+	top: 14px;
+	left: 7px;
+	width: 250px;
+	padding: 8px;
+	border: 1px solid var(--border);
+	border-radius: 16px;
+	background: var(--card);
+}
+
+.candidates .head {
+	display: flex;
+	justify-content: space-between;
+	padding: 4px 8px;
+	color: var(--muted-foreground);
+}
+
+.candidates button {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	margin-top: 4px;
+	padding: 6px 8px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.candidates .name {
+	flex: 1;
+	font-weight: 500;
+}
+
+.candidates [aria-current] {
+	background: var(--muted);
+}
+
 /* Middle: the chat, with the stages scrolling between a fixed header and footer. */
 .panel {
 	display: flex;
@@ -641,28 +683,6 @@ button.card:hover,
 	.cards {
 		grid-template-columns: 1fr;
 	}
-}
-
-.candidates {
-	position: absolute;
-	top: 25px;
-	left: 30px;
-	min-width: 146px;
-	box-sizing: border-box;
-	padding: 13px 14px 16px;
-	background: #d9d9d9;
-}
-
-.candidates ul {
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.window .candidates {
-	top: 23px;
-	left: 21px;
-	border-radius: 19px;
 }
 
 .report {
