@@ -27,6 +27,11 @@ export async function readSession(db: Db, request: FastifyRequest) {
 	return rows[0] === undefined ? null : { accountId: String(rows[0].account_id), createdAt: String(rows[0].created_at) };
 }
 
+// The access token in `Authorization: Bearer`, if well-formed.
+export function bearerToken(request: FastifyRequest) {
+	return /^Bearer ([\w-]{43})$/.exec(String(request.headers.authorization))?.[1];
+}
+
 // CSRF guard for cookie-authenticated mutations: browsers always send Origin on cross-site POSTs.
 export function sameOrigin(publicOrigin: string) {
 	return async (request: FastifyRequest, reply: FastifyReply) => {
@@ -38,6 +43,8 @@ export function sessionRoutes(app: FastifyInstance, publicOrigin: string, db: Db
 	app.post('/api/auth/sign-out', { preHandler: sameOrigin(publicOrigin) }, async (request, reply) => {
 		const token = request.cookies[SESSION_COOKIE];
 		if (token !== undefined) await db([{ sql: 'DELETE FROM sessions WHERE token_hash = ?', params: [hashToken(token)] }]);
+		const bearer = bearerToken(request);
+		if (bearer !== undefined) await db([{ sql: 'DELETE FROM access_tokens WHERE token_hash = ?', params: [hashToken(bearer)] }]);
 		return reply.clearCookie(SESSION_COOKIE, COOKIE_OPTIONS).code(204).send();
 	});
 }
