@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkout, CreditsBoundary, loadCredits } from '../src/credits.ts';
+import { checkout, SectionBoundary, loadCredits } from '../src/credits.ts';
 
 const REQUESTS: { url: string; method: string; body: unknown }[] = [];
 const ANSWERS: Record<string, unknown> = {
@@ -39,8 +39,8 @@ test('a failed checkout (5xx) reports failure and does not navigate', async () =
 });
 
 test('a failed credits load renders nothing in place of the section', () => {
-	const boundary = new CreditsBoundary({ children: 'credits' });
+	const boundary = new SectionBoundary({ children: 'credits' });
 	assert.equal(boundary.render(), 'credits');
-	boundary.state = CreditsBoundary.getDerivedStateFromError();
+	boundary.state = SectionBoundary.getDerivedStateFromError();
 	assert.equal(boundary.render(), null);
 });

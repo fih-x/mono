@@ -18,8 +18,8 @@ export async function loadCredits(): Promise<CreditsData> {
 	return { balance, products };
 }
 
-// A failed credits load hides only the credits section; the rest of the account page keeps working.
-export class CreditsBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+// A section whose data fails to load renders nothing; the rest of the account page keeps working.
+export class SectionBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 	override state = { failed: false };
 	static getDerivedStateFromError() {
 		return { failed: true };

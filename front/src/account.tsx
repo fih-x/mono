@@ -2,8 +2,10 @@ import { Suspense, use, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { deleteAccount, rename, signOut } from './actions.ts';
 import { getJson, SESSION } from './api.ts';
+import { loadApiKeys } from './api-keys.ts';
 import { exchange } from './auth.ts';
-import { checkout, CreditsBoundary, loadCredits, type CreditsData } from './credits.ts';
+import { ApiKeys } from './components/ApiKeys.tsx';
+import { checkout, loadCredits, SectionBoundary, type CreditsData } from './credits.ts';
 
 interface Account {
 	email: string;
@@ -15,8 +17,9 @@ interface Account {
 // Fetched before React mounts, so the account renders without effects or Suspense.
 SESSION.token = await exchange();
 const ACCOUNT = await getJson<Account>('/api/account');
-// Credits load while the page renders and show up under Suspense.
+// Credits and API keys load while the page renders and show up under Suspense.
 const CREDITS = loadCredits();
+const API_KEYS = loadApiKeys();
 
 function date(iso: string): string {
 	return new Date(iso).toLocaleDateString();
@@ -60,9 +63,10 @@ function AccountPage() {
 				<dt>Email</dt><dd>{ACCOUNT.email}</dd>
 				<dt>Member since</dt><dd>{date(ACCOUNT.createdAt)}</dd>
 			</dl>
-			<CreditsBoundary><Suspense><Credits data={CREDITS} /></Suspense></CreditsBoundary>
+			<SectionBoundary><Suspense><Credits data={CREDITS} /></Suspense></SectionBoundary>
 			<h2>Linked identities</h2>
 			<ul>{ACCOUNT.identities.map((identity) => <li key={identity.provider}>{identity.provider}, linked {date(identity.createdAt)}</li>)}</ul>
+			<SectionBoundary><Suspense><ApiKeys data={API_KEYS} /></Suspense></SectionBoundary>
 			<h2>Edit profile</h2>
 			<form onSubmit={save}>
 				<label>Name <input name="name" maxLength={64} required value={draft} onChange={(event) => setDraft(event.target.value)} /></label>
