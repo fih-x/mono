@@ -28,16 +28,18 @@ struct Line { @builtin(position) position: vec4f, @location(0) color: vec4f, @lo
 	return Line(vec4f(clip.xy + offset * clip.w, clip.z, clip.w), styles[2u * k], side * half, half);
 }
 @fragment fn lineFragment(in: Line) -> @location(0) vec4f {
-	return vec4f(in.color.rgb, in.color.a * clamp(in.half - abs(in.edge), 0.0, 1.0));
+	return vec4f(in.color.rgb, in.color.a * tile.w * clamp(in.half - abs(in.edge), 0.0, 1.0));
 }`;
 
-type GpuTile = { center: Vec3; segments: GPUBuffer; count: number; offset: GPUBuffer; group: GPUBindGroup };
+type GpuTile = { center: Vec3; segments: GPUBuffer; count: number; offset: GPUBuffer; group: GPUBindGroup; ready: number };
 
 export class BaseMapLayer implements Layer {
 	readonly template: Promise<string> = fetch(TILEJSON).then(async (response) => (await response.json()).tiles[0]);
 	readonly cache = new TileCache<GpuTile>(256, (tile) => (tile.segments.destroy(), tile.offset.destroy()));
 	readonly pending = new Map<string, AbortController>();
 	readonly failed = new Map<string, number>();
+	// When each visible tile came into view: a cached tile fades in from then rather than appearing at once.
+	readonly since = new Map<string, number>();
 	gpu!: Gpu;
 	pipeline!: GPURenderPipeline;
 	group!: GPUBindGroup;
@@ -63,12 +65,16 @@ export class BaseMapLayer implements Layer {
 		stream(this.retryable(streamed(visible, this.pending)), this.cache, this.pending, (key, signal) => this.load(key, signal));
 		pass.setPipeline(this.pipeline);
 		pass.setBindGroup(0, this.group);
+		const now = performance.now();
+		for (const key of visible) if (!this.since.has(key)) this.since.set(key, now);
+		for (const key of this.since.keys()) if (!visible.has(key)) this.since.delete(key);
+		const readyAt = (key: string) => { const tile = this.cache.entries.get(key); return tile && Math.max(tile.ready, this.since.get(key) ?? 0); };
 		// Drawing refreshes each drawn tile in the LRU, so tiles standing in for missing ones are not evicted meanwhile.
-		for (const key of drawable(visible, (key) => this.cache.entries.has(key))) {
+		for (const [key, opacity] of drawable(visible, readyAt, now)) {
 			const tile = this.cache.get(key)!;
 			if (tile.count === 0) continue;
-			// The tile centre minus the camera, taken in float64, so only small offsets reach float32.
-			this.gpu.device.queue.writeBuffer(tile.offset, 0, new Float32Array([0, 1, 2, 3].map((k) => (k < 3 ? tile.center[k]! - frame.eye[k]! : 0))));
+			// The tile centre minus the camera, taken in float64, so only small offsets reach float32; then the tile's opacity.
+			this.gpu.device.queue.writeBuffer(tile.offset, 0, new Float32Array([0, 1, 2, 3].map((k) => (k < 3 ? tile.center[k]! - frame.eye[k]! : opacity))));
 			pass.setBindGroup(1, tile.group);
 			pass.setVertexBuffer(0, tile.segments);
 			pass.draw(6, tile.count);
@@ -97,7 +103,7 @@ export class BaseMapLayer implements Layer {
 				device.queue.writeBuffer(buffer, 0, segments);
 				const offset = device.createBuffer({ size: 16, usage: UNIFORM | COPY_DST });
 				const group = device.createBindGroup({ layout: this.pipeline.getBindGroupLayout(1), entries: [{ binding: 0, resource: { buffer: offset } }] });
-				this.cache.set(key, { center, segments: buffer, count: segments.length / 7, offset, group });
+				this.cache.set(key, { center, segments: buffer, count: segments.length / 7, offset, group, ready: performance.now() });
 			})
 			.then(
 				() => signal.aborted || (this.pending.delete(key), this.failed.delete(key)),
