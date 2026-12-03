@@ -1,4 +1,4 @@
-# For `npm run dev`: publish MySQL on the host so the watch-mode services can reach it. Docker publishes no ports for a container
+# For `pnpm run dev`: publish MySQL on the host so the watch-mode services can reach it. Docker publishes no ports for a container
 # whose only network is internal, so in dev MySQL also joins the default network.
 services:
   mysql:

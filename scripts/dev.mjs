@@ -1,4 +1,4 @@
-// `npm run dev`: provisions and migrates the compose MySQL, runs database, api and back under `node --watch`, and rebuilds
+// `pnpm run dev`: provisions and migrates the compose MySQL, runs database, api and back under `node --watch`, and rebuilds
 // front and landing on change, with prefixed logs. Settings come from .env (see .env.example); every secret is a file in KEYS_DIR.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, watch, writeFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ const COLORS = [36, 35, 33, 32, 34];
 const key = (name) => `${KEYS}/${name}.txt`;
 const MYSQL = { MYSQL_HOST: '127.0.0.1', MYSQL_PORT: required('MYSQL_PORT'), MYSQL_DATABASE: 'mono', MYSQL_PUBLIC_KEY_FILE: resolve('.dev/mysql-public-key.pem') };
 const inMysql = (...args) => spawnSync('docker', ['compose', 'exec', '-T', 'mysql', ...args], { encoding: 'utf8' });
-const npm = (workspace, script, env) => spawnSync('npm', ['run', '-s', script, '-w', workspace], { stdio: 'inherit', env: { ...process.env, ...MYSQL, ...env } }).status === 0 || process.exit(1);
+const pnpm = (workspace, script, env) => spawnSync('pnpm', ['--filter', workspace, '--silent', 'run', script], { stdio: 'inherit', env: { ...process.env, ...MYSQL, ...env } }).status === 0 || process.exit(1);
 
 // Wait for MySQL on TCP, then pin its RSA public key, which database/ needs for password auth without TLS.
 for (let attempt = 0; inMysql('mysqladmin', 'ping', '-h127.0.0.1', '--silent').status !== 0; attempt++) {
@@ -27,10 +27,10 @@ for (let attempt = 0; inMysql('mysqladmin', 'ping', '-h127.0.0.1', '--silent').s
 }
 mkdirSync('.dev', { recursive: true });
 writeFileSync(MYSQL.MYSQL_PUBLIC_KEY_FILE, inMysql('cat', '/var/lib/mysql/public_key.pem').stdout);
-npm('database', 'provision', { MYSQL_USER: 'root', MYSQL_PASSWORD_FILE: key('mysql-root-password'), MYSQL_MIGRATE_PASSWORD_FILE: key('mysql-migrate-password'), MYSQL_APP_PASSWORD_FILE: key('mysql-app-password') });
-npm('database', 'migrate', { MYSQL_USER: 'mono_migrate', MYSQL_PASSWORD_FILE: key('mysql-migrate-password') });
-npm('front', 'build');
-npm('landing', 'build');
+pnpm('database', 'provision', { MYSQL_USER: 'root', MYSQL_PASSWORD_FILE: key('mysql-root-password'), MYSQL_MIGRATE_PASSWORD_FILE: key('mysql-migrate-password'), MYSQL_APP_PASSWORD_FILE: key('mysql-app-password') });
+pnpm('database', 'migrate', { MYSQL_USER: 'mono_migrate', MYSQL_PASSWORD_FILE: key('mysql-migrate-password') });
+pnpm('front', 'build');
+pnpm('landing', 'build');
 
 const log = (name, index) => (chunk) => String(chunk).trimEnd().split('\n').forEach((line) => console.log(`\x1b[${COLORS[index]}m[${name}]\x1b[0m ${line}`));
 const SERVICES = {
@@ -60,6 +60,6 @@ process.on('SIGINT', () => {
 	watch(path, { recursive: only === undefined }, (_event, file) => {
 		if (only !== undefined && file !== only) return;
 		clearTimeout(pending);
-		pending = setTimeout(() => log(workspace, index)(spawnSync('npm', ['run', '-s', 'build', '-w', workspace], { encoding: 'utf8' }).status === 0 ? 'rebuilt' : 'build failed'), 200);
+		pending = setTimeout(() => log(workspace, index)(spawnSync('pnpm', ['--filter', workspace, '--silent', 'run', 'build'], { encoding: 'utf8' }).status === 0 ? 'rebuilt' : 'build failed'), 200);
 	});
 });
