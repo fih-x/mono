@@ -36,7 +36,7 @@ const log = (name, index) => (chunk) => String(chunk).trimEnd().split('\n').forE
 const SERVICES = {
 	database: ['database/src/main.ts', { ...MYSQL, MYSQL_USER: 'mono_app', MYSQL_PASSWORD_FILE: key('mysql-app-password'), DATABASE_LISTEN_HOST: '127.0.0.1', DATABASE_LISTEN_PORT: '3101', DATABASE_TOKEN_FILE: key('database-token') }],
 	api: ['api/src/server.ts', {
-		API_PORT: '3100', PUBLIC_ORIGIN: `http://localhost:${PORT}`, DATABASE_URL: 'http://127.0.0.1:3101', DATABASE_TOKEN_FILE: key('database-token'),
+		API_HOST: '127.0.0.1', API_PORT: '3100', PUBLIC_ORIGIN: `http://localhost:${PORT}`, DATABASE_URL: 'http://127.0.0.1:3101', DATABASE_TOKEN_FILE: key('database-token'),
 		GOOGLE_CLIENT_ID_FILE: key('google-client-id'), GOOGLE_CLIENT_SECRET_FILE: key('google-client-secret'), GITHUB_CLIENT_ID_FILE: key('github-client-id'), GITHUB_CLIENT_SECRET_FILE: key('github-client-secret'),
 		CREEM_API_BASE: 'https://test-api.creem.io', CREEM_API_KEY_FILE: key('creem-test-api-key'), CREEM_WEBHOOK_SECRET_FILE: key('creem-test-webhook-secret'),
 	}],

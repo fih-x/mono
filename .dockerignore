@@ -1,0 +1,7 @@
+.git
+.keys
+.agent
+.dev
+.env
+**/node_modules
+**/dist
