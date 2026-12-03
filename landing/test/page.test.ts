@@ -15,9 +15,9 @@ test('the prompt opens the region page as a new query, so its chat starts fresh'
 	assert.match(HTML, /<form action="\/app\/region" method="get">[\s\S]*<input type="hidden" name="new" value="1"\/>/);
 });
 
-test('the globe has 48 frames of 21 rows by 35 columns', () => {
+test('the globe has 120 frames of 21 rows by 35 columns', () => {
 	const frames = globeFrames();
-	assert.equal(frames.length, 48);
+	assert.equal(frames.length, 120);
 	for (const frame of frames) assert.deepEqual(frame.split('\n').map((line) => line.length), Array(21).fill(35));
 	assert.ok(HTML.includes('<div class="globe" aria-hidden="true"><pre>'));
 });

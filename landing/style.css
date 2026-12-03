@@ -82,7 +82,7 @@ h1 {
 	letter-spacing: -0.05em;
 }
 
-/* One frame of 21 lines is visible; steps(48) moves the 48-frame stack by one frame per step, and each cycle restarts at frame 0. 21 lines of 35 columns fill the design's 320px globe. */
+/* One frame of 21 lines is visible; steps(120) moves the 120-frame stack by one frame per step (4 per second, 3° each), and each cycle restarts at frame 0. 21 lines of 35 columns fill the design's 320px globe. */
 .globe {
 	height: 21em;
 	overflow: hidden;
@@ -93,7 +93,7 @@ h1 {
 .globe pre {
 	margin: 0;
 	font: inherit;
-	animation: spin 30s steps(48) infinite;
+	animation: spin 30s steps(120) infinite;
 }
 
 form {
