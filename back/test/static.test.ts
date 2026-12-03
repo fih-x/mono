@@ -4,7 +4,7 @@ import { request, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createBack } from '../src/server.ts';
 
-const SERVER = createBack('Test Name');
+const SERVER = createBack('Test Name', new URL('http://127.0.0.1:1'));
 before(() => new Promise<void>((done) => SERVER.listen(0, '127.0.0.1', done)));
 after(() => SERVER.close());
 
