@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { buildApp } from '../src/app.ts';
+import type { Db, Statement } from '../src/db.ts';
+import { TEST_CONFIG } from './helpers.ts';
+
+const AUTH = { authorization: `Bearer ${'a'.repeat(43)}` };
+const HISTORY = [{ role: 'user', content: 'Earlier' }, { role: 'assistant', content: 'Reply' }];
+const EVENTS = [
+	{ type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1000, output_tokens: 1 } } },
+	{ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+	{ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Hi' } },
+	{ type: 'content_block_stop', index: 0 },
+	{ type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 500 } },
+	{ type: 'message_stop' },
+];
+
+// Answers the token lookup with account 7, the history read with HISTORY, and the credit hold with `held` rows.
+function chatDb(held: number) {
+	const statements: Statement[] = [];
+	const db: Db = async (batch) => {
+		statements.push(...batch);
+		return {
+			ok: true,
+			results: batch.map(({ sql }) => ({
+				rows: sql.includes('access_tokens') ? [{ account_id: '7', auth_time: '2026-01-01 00:00:00' }] : sql.includes('FROM chat_messages') ? HISTORY : [],
+				affectedRows: sql.includes('balance - ?') ? held : 1,
+			})),
+		};
+	};
+	return { db, statements };
+}
+
+function claude(response: () => Response) {
+	const requests: { authorization: string | null; body: { model: string; messages: unknown[] } }[] = [];
+	mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+		requests.push({ authorization: new Headers(init.headers).get('authorization'), body: JSON.parse(String(init.body)) });
+		return response();
+	});
+	return requests;
+}
+
+async function settled(statements: Statement[]) {
+	while (!statements.some(({ sql }) => sql.includes('credit_ledger'))) await setImmediate();
+	return statements.slice(-3);
+}
+
+test('chat needs an access token and enough credits for the hold', async (t) => {
+	t.after(() => mock.restoreAll());
+	const requests = claude(() => Response.json({}));
+	const { db } = chatDb(0);
+	const app = buildApp(TEST_CONFIG, db, { write() {} });
+	assert.equal((await app.inject({ method: 'POST', url: '/api/chat', payload: { message: 'Hello' } })).statusCode, 401);
+	const response = await app.inject({ method: 'POST', url: '/api/chat', headers: AUTH, payload: { message: 'Hello' } });
+	assert.equal(response.statusCode, 402);
+	assert.equal(requests.length, 0);
+});
+
+test('chat streams the reply after the stored history, charges the tokens used and stores the turn', async (t) => {
+	t.after(() => mock.restoreAll());
+	const requests = claude(() => new Response(EVENTS.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } }));
+	const { db, statements } = chatDb(1);
+	const app = buildApp(TEST_CONFIG, db, { write() {} });
+	const response = await app.inject({ method: 'POST', url: '/api/chat', headers: AUTH, payload: { message: 'Hello' } });
+	assert.equal(response.body, 'data: "Hi"\n\nevent: done\ndata: "end_turn"\n\n');
+	assert.equal(requests[0]?.authorization, 'Bearer anthropic-key');
+	assert.deepEqual(requests[0]?.body.messages, [...HISTORY, { role: 'user', content: 'Hello' }]);
+	// 1000 input and 500 output tokens: 0.4 + 1 credits, rounded up to 2; 58 of the 60 held come back.
+	const [refund, ledger, turn] = await settled(statements);
+	assert.deepEqual(refund?.params, [58, '7']);
+	assert.deepEqual(ledger?.params.slice(0, 2), ['7', -2]);
+	assert.deepEqual(turn?.params, ['7', 'Hello', '7', 'Hi']);
+});
+
+test('a reply that fails before any text refunds the whole hold and stores nothing', async (t) => {
+	t.after(() => mock.restoreAll());
+	claude(() => Response.json({ type: 'error', error: { type: 'invalid_request_error', message: 'bad' } }, { status: 400 }));
+	const { db, statements } = chatDb(1);
+	const app = buildApp(TEST_CONFIG, db, { write() {} });
+	const response = await app.inject({ method: 'POST', url: '/api/chat', headers: AUTH, payload: { message: 'Hello' } });
+	assert.equal(response.body, 'event: done\ndata: "error"\n\n');
+	const [, refund, ledger] = await settled(statements);
+	assert.deepEqual(refund?.params, [60, '7']);
+	assert.deepEqual(ledger?.params.slice(0, 2), ['7', -0]);
+	assert.equal(statements.some(({ sql }) => sql.includes('INSERT INTO chat_messages')), false);
+});

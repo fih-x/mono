@@ -5,7 +5,7 @@ import { loadConfig } from '../src/config.ts';
 
 // Any readable file stands in for the secret files.
 const FILE = fileURLToPath(new URL('fixtures/creem-checkout-completed.json', import.meta.url));
-const SECRET_FILES = ['DATABASE_TOKEN_FILE', 'GOOGLE_CLIENT_ID_FILE', 'GOOGLE_CLIENT_SECRET_FILE', 'CREEM_WEBHOOK_SECRET_FILE', 'CREEM_API_KEY_FILE'];
+const SECRET_FILES = ['DATABASE_TOKEN_FILE', 'GOOGLE_CLIENT_ID_FILE', 'GOOGLE_CLIENT_SECRET_FILE', 'CREEM_WEBHOOK_SECRET_FILE', 'CREEM_API_KEY_FILE', 'ANTHROPIC_API_KEY_FILE'];
 const ENV = { ...Object.fromEntries(SECRET_FILES.map((name) => [name, FILE])), API_PORT: '3100', PUBLIC_ORIGIN: 'https://example.test', DATABASE_URL: 'http://database.test', CREEM_PRODUCTS: '{"prod_pack":100}', CREEM_API_BASE: 'https://test-api.creem.io' };
 
 test('startup fails without CREEM_API_BASE', () => {

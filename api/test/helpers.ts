@@ -7,6 +7,7 @@ export const TEST_CONFIG: Config = {
 	databaseUrl: 'http://database.test',
 	databaseToken: 'database-token',
 	providers: { google: { clientId: 'google-id', clientSecret: 'google-secret' } },
+	anthropicApiKey: 'anthropic-key',
 	webhookSecret: 'webhook-secret',
 	products: new Map(),
 	apiBase: 'https://creem.test',

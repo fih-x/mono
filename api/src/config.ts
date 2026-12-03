@@ -11,6 +11,7 @@ export type Config = {
 	products: ReadonlyMap<string, number>;
 	apiBase: string;
 	apiKey: string;
+	anthropicApiKey: string;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -26,6 +27,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
 		products: new Map(Object.entries(JSON.parse(required(env, 'CREEM_PRODUCTS')) as Record<string, number>)),
 		apiBase: required(env, 'CREEM_API_BASE'),
 		apiKey: secret(env, 'CREEM_API_KEY_FILE'),
+		anthropicApiKey: secret(env, 'ANTHROPIC_API_KEY_FILE'),
 	};
 }
 
