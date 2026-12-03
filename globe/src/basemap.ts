@@ -26,14 +26,24 @@ struct Line { @builtin(position) position: vec4f, @location(0) color: vec4f, @lo
 	let half = styles[2u * k + 1u].x * 0.5 + 0.5;
 	let wobble = (fract(sin(f32(n) * 12.9898) * 43758.5453) - 0.5) * 0.4;
 	let offset = vec2f(-dir.y, dir.x) * (side * half + wobble) / screen;
-	return Line(vec4f(clip.xy + offset * clip.w, clip.z, clip.w), styles[2u * k], side * half, half);
+	return Line(vec4f(clip.xy + offset * clip.w, clip.z, clip.w), styles[2u * k] * vec4f(1.0, 1.0, 1.0, distanceFade(clip.w, styles[2u * k + 1u].y)), side * half, half);
 }
 @fragment fn lineFragment(in: Line) -> @location(0) vec4f {
 	return vec4f(in.color.rgb, in.color.a * tile.w * clamp(in.half - abs(in.edge), 0.0, 1.0));
 }
-// Building faces: white, so the lines behind them fail the depth test (hidden-line drawing); they fade with their tile.
-@vertex fn faceVertex(@location(0) p: vec3f) -> @builtin(position) vec4f { return frame.viewProj * vec4f(tile.xyz + p, 1.0); }
-@fragment fn faceFragment() -> @location(0) vec4f { return vec4f(1.0, 1.0, 1.0, tile.w); }`;
+// Past fade camera heights a style fades out over as far again (0: never).
+fn distanceFade(w: f32, fade: f32) -> f32 { return select(1.0, clamp(2.0 - w / (fade * (length(frame.eye.xyz) - 1.0)), 0.0, 1.0), fade > 0.0); }
+// Building faces: white, so the lines behind them fail the depth test (hidden-line drawing). They fade with their tile and,
+// like their edges, with distance; faded past half they are dropped, so they no longer hide the lines behind them.
+struct Face { @builtin(position) position: vec4f, @location(0) far: f32 }
+@vertex fn faceVertex(@location(0) p: vec3f) -> Face {
+	let clip = frame.viewProj * vec4f(tile.xyz + p, 1.0);
+	return Face(clip, distanceFade(clip.w, f32(${STYLES[BUILDING_STYLE]![5]})));
+}
+@fragment fn faceFragment(in: Face) -> @location(0) vec4f {
+	if (in.far < 0.5) { discard; }
+	return vec4f(1.0, 1.0, 1.0, tile.w * in.far);
+}`;
 
 type GpuTile = { center: Vec3; segments: GPUBuffer; count: number; offset: GPUBuffer; group: GPUBindGroup; ready: number; faces: GPUBuffer; faceCount: number; faceGroup: GPUBindGroup };
 
@@ -61,7 +71,7 @@ export class BaseMapLayer implements Layer {
 			depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'less' },
 		});
 		const styles = gpu.device.createBuffer({ size: 256, usage: UNIFORM | COPY_DST });
-		gpu.device.queue.writeBuffer(styles, 0, new Float32Array(STYLES.flatMap(([r, g, b, a, width]) => [r!, g!, b!, a!, width!, 0, 0, 0])));
+		gpu.device.queue.writeBuffer(styles, 0, new Float32Array(STYLES.flatMap(([r, g, b, a, width, fade]) => [r!, g!, b!, a!, width!, fade ?? 0, 0, 0])));
 		this.group = gpu.device.createBindGroup({ layout: this.pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: gpu.frame } }, { binding: 1, resource: { buffer: styles } }] });
 		// Faces sit a little behind their own edges (depth bias), so the edges on them stay visible.
 		this.facePipeline = gpu.device.createRenderPipeline({
