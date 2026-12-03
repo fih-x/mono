@@ -76,12 +76,6 @@ button {
 	color: #1f1f1f;
 }
 
-.github {
-	border: 1px solid #24292f;
-	background: #24292f;
-	color: #fff;
-}
-
 button:disabled {
 	opacity: 0.6;
 	cursor: progress;
