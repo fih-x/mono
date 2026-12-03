@@ -9,9 +9,14 @@ const AUTH = { authorization: `Bearer ${'a'.repeat(43)}` };
 const HISTORY = [{ role: 'user', content: 'Earlier' }, { role: 'assistant', content: 'Reply' }];
 const EVENTS = [
 	{ type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1000, output_tokens: 1 } } },
-	{ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
-	{ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Hi' } },
-	{ type: 'content_block_stop', index: 0 },
+	...[{ name: 'search_web_pages', input: { query: 'a' } }, { name: 'search_web_pages', input: { query: 'b' } }, { name: 'fetch_page_content', input: { urls: ['u1', 'u2', 'u3'] } }].flatMap(({ name, input }, index) => [
+		{ type: 'content_block_start', index, content_block: { type: 'mcp_tool_use', id: `t${index}`, name, server_name: 'keenable', input: {} } },
+		{ type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } },
+		{ type: 'content_block_stop', index },
+	]),
+	{ type: 'content_block_start', index: 3, content_block: { type: 'text', text: '' } },
+	{ type: 'content_block_delta', index: 3, delta: { type: 'text_delta', text: 'Hi' } },
+	{ type: 'content_block_stop', index: 3 },
 	{ type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 500 } },
 	{ type: 'message_stop' },
 ];
@@ -33,7 +38,7 @@ function chatDb(held: number) {
 }
 
 function claude(response: () => Response) {
-	const requests: { authorization: string | null; body: { model: string; messages: unknown[] } }[] = [];
+	const requests: { authorization: string | null; body: { model: string; messages: unknown[]; mcp_servers: unknown[]; tools: unknown[] } }[] = [];
 	mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
 		requests.push({ authorization: new Headers(init.headers).get('authorization'), body: JSON.parse(String(init.body)) });
 		return response();
@@ -57,7 +62,7 @@ test('chat needs an access token and enough credits for the hold', async (t) => 
 	assert.equal(requests.length, 0);
 });
 
-test('chat streams the reply after the stored history, charges the tokens used and stores the turn', async (t) => {
+test('chat streams the reply after the stored history with Keenable, charges the tokens and Keenable calls used and stores the turn', async (t) => {
 	t.after(() => mock.restoreAll());
 	const requests = claude(() => new Response(EVENTS.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } }));
 	const { db, statements } = chatDb(1);
@@ -66,10 +71,12 @@ test('chat streams the reply after the stored history, charges the tokens used a
 	assert.equal(response.body, 'data: "Hi"\n\nevent: done\ndata: "end_turn"\n\n');
 	assert.equal(requests[0]?.authorization, 'Bearer anthropic-key');
 	assert.deepEqual(requests[0]?.body.messages, [...HISTORY, { role: 'user', content: 'Hello' }]);
-	// 1000 input and 500 output tokens: 0.01 + 0.025 credits, rounded up to 1; 4 of the 5 held come back.
+	assert.deepEqual(requests[0]?.body.mcp_servers, [{ type: 'url', url: 'https://api.keenable.ai/mcp', name: 'keenable', authorization_token: 'keenable-key' }]);
+	assert.deepEqual(requests[0]?.body.tools, [{ type: 'mcp_toolset', mcp_server_name: 'keenable', default_config: { enabled: false }, configs: { search_web_pages: { enabled: true }, fetch_page_content: { enabled: true } } }]);
+	// 1000 input and 500 output tokens are 0.035 credits, 2 searches and 3 fetched pages 2 more: rounded up to 3, so 17 of the 20 held come back.
 	const [refund, ledger, turn] = await settled(statements);
-	assert.deepEqual(refund?.params, [4, '7']);
-	assert.deepEqual(ledger?.params.slice(0, 2), ['7', -1]);
+	assert.deepEqual(refund?.params, [17, '7']);
+	assert.deepEqual(ledger?.params.slice(0, 2), ['7', -3]);
 	assert.deepEqual(turn?.params, ['7', 'Hello', '7', 'Hi']);
 });
 
@@ -81,7 +88,7 @@ test('a reply that fails before any text refunds the whole hold and stores nothi
 	const response = await app.inject({ method: 'POST', url: '/api/chat', headers: AUTH, payload: { message: 'Hello' } });
 	assert.equal(response.body, 'event: done\ndata: "error"\n\n');
 	const [, refund, ledger] = await settled(statements);
-	assert.deepEqual(refund?.params, [5, '7']);
+	assert.deepEqual(refund?.params, [20, '7']);
 	assert.deepEqual(ledger?.params.slice(0, 2), ['7', -0]);
 	assert.equal(statements.some(({ sql }) => sql.includes('INSERT INTO chat_messages')), false);
 });

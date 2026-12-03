@@ -67,7 +67,8 @@ services:
       CREEM_API_KEY_FILE: /run/secrets/creem-test-api-key
       CREEM_WEBHOOK_SECRET_FILE: /run/secrets/creem-test-webhook-secret
       ANTHROPIC_API_KEY_FILE: /run/secrets/anthropic-api-key
-    secrets: [database-token, google-client-id, google-client-secret, creem-test-api-key, creem-test-webhook-secret, anthropic-api-key]
+      KEENABLE_API_KEY_FILE: /run/secrets/keenable-api-key
+    secrets: [database-token, google-client-id, google-client-secret, creem-test-api-key, creem-test-webhook-secret, anthropic-api-key, keenable-api-key]
     networks: [internal, default]
     depends_on: [database]
 
@@ -101,6 +102,8 @@ secrets:
     file: ${KEYS_DIR:?set KEYS_DIR in .env}/creem-test-webhook-secret.txt
   anthropic-api-key:
     file: ${KEYS_DIR:?set KEYS_DIR in .env}/anthropic-api-key.txt
+  keenable-api-key:
+    file: ${KEYS_DIR:?set KEYS_DIR in .env}/keenable-api-key.txt
 
 networks:
   internal:

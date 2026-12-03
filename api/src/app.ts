@@ -31,7 +31,7 @@ export function buildApp(config: Config, db: Db, logStream: { write(line: string
 	app.register(signupRoutes, { publicOrigin: config.publicOrigin, db, providers: config.providers });
 	app.register(accountRoutes, { prefix: '/api/account', db });
 	app.register(apiKeyRoutes, { prefix: '/api/account/api-keys', db });
-	app.register(chatRoutes, { prefix: '/api/chat', db, apiKey: config.anthropicApiKey });
+	app.register(chatRoutes, { prefix: '/api/chat', db, apiKey: config.anthropicApiKey, keenableApiKey: config.keenableApiKey });
 	app.register(credits, { prefix: '/api/credits', db, publicOrigin: config.publicOrigin, webhookSecret: config.webhookSecret, products: config.products, apiBase: config.apiBase, apiKey: config.apiKey });
 	return app;
 }

@@ -11,13 +11,18 @@ const HISTORY_MESSAGES = 20;
 // 1 credit = $0.01 of Claude Haiku 5.5 list price: $0.10 per million input tokens, $0.50 per million output tokens.
 const INPUT_CREDITS_PER_MTOK = 10;
 const OUTPUT_CREDITS_PER_MTOK = 50;
-// Reserved before each reply, enough for a full history and MAX_TOKENS of output; the unused part is refunded.
-const HOLD_CREDITS = 5;
+// Keenable bills $0.004 per search and per fetched page.
+const KEENABLE_CREDITS_PER_UNIT = 0.4;
+// Reserved before each reply, enough for a full history, MAX_TOKENS of output and a few Keenable calls; the unused part is refunded.
+const HOLD_CREDITS = 20;
 const RATE_LIMIT = { max: 20, timeWindow: '1 minute' };
-const SYSTEM = 'You are the assistant of a location intelligence product that combines hard data (zoning, foot traffic, climate) with fuzzy data (reviews, blogs, online sentiment) into location reports. Help the user think through site selection. Be concise.';
+// Anthropic connects to Keenable's MCP server itself; only search and fetch are enabled, not the account's billing.
+const KEENABLE = { type: 'url', url: 'https://api.keenable.ai/mcp', name: 'keenable' } as const;
+const KEENABLE_TOOLS = { type: 'mcp_toolset', mcp_server_name: KEENABLE.name, default_config: { enabled: false }, configs: { search_web_pages: { enabled: true }, fetch_page_content: { enabled: true } } } as const;
+const SYSTEM = 'You are the assistant of a location intelligence product that combines hard data (zoning, foot traffic, climate) with fuzzy data (reviews, blogs, online sentiment) into location reports. Help the user think through site selection. Search the web when current or local facts matter, and name your sources. Be concise.';
 const MESSAGE_BODY = { type: 'object', required: ['message'], additionalProperties: false, properties: { message: { type: 'string', minLength: 1, maxLength: 8000 } } };
 
-export async function chatRoutes(app: FastifyInstance, { db, apiKey }: { db: Db; apiKey: string }) {
+export async function chatRoutes(app: FastifyInstance, { db, apiKey, keenableApiKey }: { db: Db; apiKey: string; keenableApiKey: string }) {
 	const client = new Anthropic({ apiKey });
 	await app.register(rateLimit, { global: false });
 	app.addHook('preHandler', requireAccount(db));
@@ -45,9 +50,12 @@ export async function chatRoutes(app: FastifyInstance, { db, apiKey }: { db: Db;
 
 		reply.hijack();
 		reply.raw.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
-		const stream = client.messages.stream({
+		const stream = client.beta.messages.stream({
 			model: MODEL,
 			max_tokens: MAX_TOKENS,
+			betas: ['mcp-client-2025-11-20'],
+			mcp_servers: [{ ...KEENABLE, authorization_token: keenableApiKey }],
+			tools: [KEENABLE_TOOLS],
 			output_config: { effort: 'low' },
 			system: SYSTEM,
 			messages: [...messages, { role: 'user', content: message }],
@@ -64,7 +72,8 @@ export async function chatRoutes(app: FastifyInstance, { db, apiKey }: { db: Db;
 
 		// A failed reply is free unless text already reached the caller; then the hold pays for it.
 		const usage = final?.usage;
-		const cost = usage === undefined ? (streamed ? HOLD_CREDITS : 0) : Math.min(HOLD_CREDITS, Math.ceil((usage.input_tokens * INPUT_CREDITS_PER_MTOK + usage.output_tokens * OUTPUT_CREDITS_PER_MTOK) / 1e6));
+		const keenableUnits = final?.content.reduce((units, block) => units + (block.type !== 'mcp_tool_use' ? 0 : block.name === 'fetch_page_content' ? ((block.input as { urls?: unknown[] }).urls?.length ?? 1) : 1), 0) ?? 0;
+		const cost = usage === undefined ? (streamed ? HOLD_CREDITS : 0) : Math.min(HOLD_CREDITS, Math.ceil((usage.input_tokens * INPUT_CREDITS_PER_MTOK + usage.output_tokens * OUTPUT_CREDITS_PER_MTOK) / 1e6 + keenableUnits * KEENABLE_CREDITS_PER_UNIT));
 		const text = final?.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('') ?? '';
 		const settle = [
 			{ sql: 'UPDATE credit_balances SET balance = balance + ? WHERE account_id = ?', params: [HOLD_CREDITS - cost, accountId] },

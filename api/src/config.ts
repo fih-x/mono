@@ -12,6 +12,7 @@ export type Config = {
 	apiBase: string;
 	apiKey: string;
 	anthropicApiKey: string;
+	keenableApiKey: string;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -28,6 +29,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
 		apiBase: required(env, 'CREEM_API_BASE'),
 		apiKey: secret(env, 'CREEM_API_KEY_FILE'),
 		anthropicApiKey: secret(env, 'ANTHROPIC_API_KEY_FILE'),
+		keenableApiKey: secret(env, 'KEENABLE_API_KEY_FILE'),
 	};
 }
 
