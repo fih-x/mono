@@ -4,7 +4,7 @@ import type { Db } from './db.ts';
 
 const SESSION_COOKIE = '__Host-mono_session';
 const SESSION_DAYS = 7;
-const COOKIE_OPTIONS = { path: '/', httpOnly: true, secure: true, sameSite: 'lax' } as const;
+export const COOKIE_OPTIONS = { path: '/', httpOnly: true, secure: true, sameSite: 'lax' } as const;
 
 export function hashToken(token: string) {
 	return createHash('sha256').update(token).digest('hex');
