@@ -19,15 +19,15 @@ export function ApiKeys({ data }: { data: Promise<ApiKey[]> }) {
 	}
 	return (
 		<>
-			<h2>API keys</h2>
-			<button type="button" onClick={create}>Create API key</button>
-			{created === undefined ? null : <p>Copy this key now, it will not be shown again: <code>{created}</code></p>}
+			<h2 className="label muted">API keys</h2>
+			<button type="button" className="button outline" onClick={create}>Create API key</button>
+			{created === undefined ? null : <p>Copy this key now, it will not be shown again: <code className="mono">{created}</code></p>}
 			{failed ? <p className="error">The API key could not be created.</p> : null}
 			<ul>
 				{keys.map((key) => (
-					<li key={key.id}>
-						<code>{key.prefix}…</code>, created {new Date(key.createdAt).toLocaleDateString()}{' '}
-						<button type="button" className="danger" onClick={() => revoke(key.id)}>Revoke</button>
+					<li key={key.id} className="row">
+						<code className="mono">{key.prefix}…</code><span className="muted">created {new Date(key.createdAt).toLocaleDateString()}</span>
+						<button type="button" className="button sm outline danger" onClick={() => revoke(key.id)}>Revoke</button>
 					</li>
 				))}
 			</ul>

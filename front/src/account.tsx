@@ -19,6 +19,9 @@ interface Account {
 // Fetched before React mounts, so the account renders without effects or Suspense.
 // Searching happens on the region page; the old search view sends its visitors there.
 if (location.hash === '#search') location.replace('/app/region');
+// The account view wears the region page's design (region.css); the chat on the same callback page keeps style.css.
+document.querySelector<HTMLLinkElement>('link[rel="stylesheet"]')!.href = '/app/region.css';
+document.body.className = 'account';
 const ACCOUNT = await getJson<Account>('/api/account');
 
 function date(iso: string): string {
@@ -40,10 +43,10 @@ function Credits({ data }: { data: Promise<CreditsData> }) {
 	}
 	return (
 		<>
-			<h2 id="credits">Credits</h2>
-			<p>Balance: <span>{paid ?? balance}</span></p>
+			<h2 id="credits" className="label muted">Credits</h2>
+			<p>Balance: <span className="mono">{paid ?? balance}</span></p>
 			{location.hash.startsWith('#credits?paid') ? <p className="notice">Payment received; credits appear when Creem confirms.</p> : null}
-			<ul>{products.map((product) => <li key={product.product_id}><button type="button" disabled={pending} onClick={() => buy(product.product_id)}>Buy {product.credits} credits</button></li>)}</ul>
+			<ul className="row">{products.map((product) => <li key={product.product_id}><button type="button" className="button outline" disabled={pending} onClick={() => buy(product.product_id)}>Buy {product.credits} credits</button></li>)}</ul>
 			{failed ? <p className="error">Checkout could not be started. Please try again later.</p> : null}
 		</>
 	);
@@ -61,22 +64,30 @@ function AccountPage({ credits, apiKeys }: { credits: Promise<CreditsData>; apiK
 	return (
 		<>
 			<h1>Account</h1>
-			<dl>
-				<dt>Name</dt><dd>{name}</dd>
-				<dt>Email</dt><dd>{ACCOUNT.email}</dd>
-				<dt>Member since</dt><dd>{date(ACCOUNT.createdAt)}</dd>
-			</dl>
-			<SectionBoundary><Suspense><Credits data={credits} /></Suspense></SectionBoundary>
-			<h2>Linked identities</h2>
-			<ul>{ACCOUNT.identities.map((identity) => <li key={identity.provider}>{identity.provider}, linked {date(identity.createdAt)}</li>)}</ul>
-			<SectionBoundary><Suspense><ApiKeys data={apiKeys} /></Suspense></SectionBoundary>
-			<h2>Edit profile</h2>
-			<form onSubmit={save}>
-				<label>Name <input name="name" maxLength={64} required value={draft} onChange={(event) => setDraft(event.target.value)} /></label>
-				<button>Save</button>
-			</form>
-			<button type="button" className="danger" onClick={deleteAccount}>Delete account</button>
-			<button type="button" onClick={signOut}>Sign out</button>
+			<section className="card">
+				<dl className="facts">
+					<div><dt className="muted">Name</dt><dd>{name}</dd></div>
+					<div><dt className="muted">Email</dt><dd>{ACCOUNT.email}</dd></div>
+					<div><dt className="muted">Member since</dt><dd>{date(ACCOUNT.createdAt)}</dd></div>
+				</dl>
+			</section>
+			<section className="card"><SectionBoundary><Suspense><Credits data={credits} /></Suspense></SectionBoundary></section>
+			<section className="card">
+				<h2 className="label muted">Linked identities</h2>
+				<ul>{ACCOUNT.identities.map((identity) => <li key={identity.provider}>{identity.provider}, linked {date(identity.createdAt)}</li>)}</ul>
+			</section>
+			<section className="card"><SectionBoundary><Suspense><ApiKeys data={apiKeys} /></Suspense></SectionBoundary></section>
+			<section className="card">
+				<h2 className="label muted">Edit profile</h2>
+				<form className="row" onSubmit={save}>
+					<input className="input" name="name" aria-label="Name" maxLength={64} required value={draft} onChange={(event) => setDraft(event.target.value)} />
+					<button className="button primary">Save</button>
+				</form>
+			</section>
+			<div className="row">
+				<button type="button" className="button outline" onClick={signOut}>Sign out</button>
+				<button type="button" className="button outline danger" onClick={deleteAccount}>Delete account</button>
+			</div>
 		</>
 	);
 }
@@ -92,7 +103,9 @@ function App() {
 	const view = loadView(hash);
 	return (
 		<>
-			<nav><a href="#">Account</a> <a href="/app/region">Search</a> <a href="#reports">Reports</a></nav>
+			<header className="top">
+				<nav className="row"><a className="button sm secondary" href="#">Account</a><a className="button sm secondary" href="/app/region">Search</a><a className="button sm secondary" href="#reports">Reports</a></nav>
+			</header>
 			<SectionBoundary key={hash}>
 				<Suspense>
 					{view.name === 'search' ? <Search />

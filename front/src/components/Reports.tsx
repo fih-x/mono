@@ -9,9 +9,9 @@ export function ReportList({ data }: { data: Promise<ReportSummary[]> }) {
 	return (
 		<>
 			<h1>Reports</h1>
-			<ul>
+			<ul className="stack">
 				{use(data).map((report) => (
-					<li key={report.id}><a href={`#report/${report.id}`}>{report.query}</a>, {report.price} credits, {report.status}, {date(report.createdAt)}</li>
+					<li key={report.id} className="card"><a className="title" href={`#report/${report.id}`}>{report.query}</a><span className="muted">{report.price} credits, {report.status}, {date(report.createdAt)}</span></li>
 				))}
 			</ul>
 		</>
@@ -24,10 +24,12 @@ export function ReportView({ data }: { data: Promise<Report> }) {
 	return (
 		<>
 			<h1>{report.query}</h1>
-			<p>{report.status}, {report.price} credits, {date(report.createdAt)}</p>
-			<h2>Sources</h2>
-			<ul>{report.sources.map((url) => <li key={url}><code>{url}</code></li>)}</ul>
-			{report.body === null ? null : <pre className="report">{report.body}</pre>}
+			<p className="muted">{report.status}, {report.price} credits, {date(report.createdAt)}</p>
+			<section className="card">
+				<h2 className="label muted">Sources</h2>
+				<ul>{report.sources.map((url) => <li key={url}><code className="mono">{url}</code></li>)}</ul>
+			</section>
+			{report.body === null ? null : <pre className="card report">{report.body}</pre>}
 		</>
 	);
 }

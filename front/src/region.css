@@ -855,3 +855,50 @@ button.card:hover .name {
 		grid-template-columns: 1fr;
 	}
 }
+
+/* The account page (/app/, account.tsx): one column of the same cards, type and buttons. */
+body.account {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	max-width: 720px;
+	height: auto;
+	margin: 0 auto;
+	padding: 16px;
+}
+
+.account main {
+	gap: 16px;
+}
+
+.account h1 {
+	font: 600 32px/36px var(--sans);
+	letter-spacing: -0.03em;
+}
+
+.row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.account .card > .button {
+	align-self: flex-start;
+}
+
+.account .card .input {
+	flex: 1;
+	background: var(--white);
+}
+
+.account pre.report {
+	margin: 0;
+	font: inherit;
+	white-space: pre-wrap;
+}
+
+.error,
+.danger {
+	color: #b42318;
+}
