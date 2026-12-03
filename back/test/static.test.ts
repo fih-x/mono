@@ -53,3 +53,12 @@ test('html pages carry the configured product name', async () => {
 	assert.ok(body.includes('<title>Test Name</title>'));
 	assert.ok(!body.includes('{{PRODUCT_NAME}}'));
 });
+
+test('the product name is inserted literally and HTML-escaped', async () => {
+	const server = createBack('Ca$h$&<b>x</b>"', new URL('http://127.0.0.1:1'));
+	await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+	const body = await (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`)).text();
+	server.close();
+	assert.ok(body.includes('<title>Ca$h$&#38;&#60;b&#62;x&#60;/b&#62;&#34;</title>'));
+	assert.ok(!body.includes('{{PRODUCT_NAME}}'));
+});

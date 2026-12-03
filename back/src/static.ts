@@ -9,6 +9,10 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 const PRODUCT_NAME_TOKEN = '{{PRODUCT_NAME}}';
 
+function escapeHtml(text: string): string {
+	return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+}
+
 // Paths are not percent-decoded: encoded separators and dots stay literal file name characters.
 export function serveStatic(root: string, pathname: string, res: ServerResponse, productName: string): void {
 	const file = resolve(root, '.' + pathname);
@@ -19,6 +23,6 @@ export function serveStatic(root: string, pathname: string, res: ServerResponse,
 	}
 	readFile(file, (error, data) => {
 		if (error) res.writeHead(404).end();
-		else res.writeHead(200, { 'Content-Type': type }).end(extname(file) === '.html' ? data.toString().replaceAll(PRODUCT_NAME_TOKEN, productName) : data);
+		else res.writeHead(200, { 'Content-Type': type }).end(extname(file) === '.html' ? data.toString().replaceAll(PRODUCT_NAME_TOKEN, () => escapeHtml(productName)) : data);
 	});
 }
