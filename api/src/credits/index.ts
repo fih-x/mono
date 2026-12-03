@@ -21,7 +21,7 @@ export const credits: FastifyPluginAsync<CreditsOptions> = async (app, { db, web
 		const response = await fetch(`${apiBase}/v1/checkouts`, {
 			method: 'POST',
 			headers: { 'x-api-key': apiKey, 'content-type': 'application/json' },
-			body: JSON.stringify({ product_id: request.body.product_id, success_url: `${publicOrigin}/app/`, metadata: { account_id: request.accountId } }),
+			body: JSON.stringify({ product_id: request.body.product_id, success_url: `${publicOrigin}/app/#credits?paid`, metadata: { account_id: request.accountId } }),
 		});
 		if (!response.ok) {
 			// A Creem refusal is an upstream failure, not ours: log its status only and answer 502.
