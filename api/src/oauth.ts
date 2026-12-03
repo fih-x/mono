@@ -29,8 +29,9 @@ const TOKEN_BODY = {
 type AuthorizeQuery = Partial<Record<'response_type' | 'client_id' | 'redirect_uri' | 'code_challenge' | 'code_challenge_method' | 'state' | 'prompt', string>>;
 
 export function oauthRoutes(app: FastifyInstance, publicOrigin: string, db: Db) {
-	// The front's exact redirect URIs: the app's callback page and the region page, which keeps its own document and token.
-	const redirectUris = [`${publicOrigin}/app/callback`, `${publicOrigin}/app/region`];
+	// The front's exact redirect URIs: the app's callback page, the region page, which keeps its own document and token,
+	// and the globe, which mints its own token.
+	const redirectUris = [`${publicOrigin}/app/callback`, `${publicOrigin}/app/region`, `${publicOrigin}/app/globe`];
 
 	app.get<{ Querystring: AuthorizeQuery }>('/api/oauth/authorize', { schema: { querystring: AUTHORIZE_QUERY } }, async (request, reply) => {
 		reply.header('cache-control', 'no-store');

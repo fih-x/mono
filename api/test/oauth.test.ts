@@ -15,7 +15,7 @@ async function authorize(query: Record<string, string>, rows = [SESSION]) {
 }
 
 test('an unknown client or redirect_uri gets 400 and is never redirected to', async () => {
-	for (const bad of [{ client_id: 'evil' }, { redirect_uri: 'https://evil.test/app/callback' }, { redirect_uri: `${CALLBACK}/x` }]) {
+	for (const bad of [{ client_id: 'evil' }, { redirect_uri: 'https://evil.test/app/callback' }, { redirect_uri: `${CALLBACK}/x` }, { redirect_uri: `${TEST_CONFIG.publicOrigin}/app/globe/x` }, { redirect_uri: `${TEST_CONFIG.publicOrigin}/app/account` }]) {
 		const { response } = await authorize({ ...QUERY, ...bad });
 		assert.equal(response.statusCode, 400);
 		assert.equal(response.headers.location, undefined);
@@ -55,4 +55,11 @@ test('the region page is a second exact redirect URI: its code goes back to it a
 	assert.equal(`${location.origin}${location.pathname}`, REGION);
 	assert.equal(statements[1]?.params[2], REGION);
 	for (const near of [`${REGION}/`, `${REGION}x`, REGION.toUpperCase(), `${REGION}?x=1`]) assert.equal((await authorize({ ...QUERY, redirect_uri: near })).response.statusCode, 400, near);
+});
+
+test('the globe page is the second registered redirect: its code goes back to it and is bound to it', async () => {
+	const globe = `${TEST_CONFIG.publicOrigin}/app/globe`;
+	const { location, statements } = await authorize({ ...QUERY, redirect_uri: globe });
+	assert.equal(`${location.origin}${location.pathname}`, globe);
+	assert.equal(statements[1]?.params[2], globe);
 });

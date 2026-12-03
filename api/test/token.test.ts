@@ -49,6 +49,7 @@ test('a wrong verifier, client or redirect_uri, or an unknown or expired code is
 		[{ live: true, used: false }, { code_verifier: 'w'.repeat(43) }],
 		[{ live: true, used: false }, { client_id: 'evil' }],
 		[{ live: true, used: false }, { redirect_uri: 'https://evil.test/app/callback' }],
+		[{ live: true, used: false }, { redirect_uri: `${TEST_CONFIG.publicOrigin}/app/globe` }],
 		[undefined, {}],
 		[{ live: false, used: false }, {}],
 	] as const;
