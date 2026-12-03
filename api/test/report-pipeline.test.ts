@@ -9,18 +9,24 @@ const AUTH = { authorization: `Bearer ${'a'.repeat(43)}` };
 const URLS = ['https://data.test/1', 'https://data.test/2'];
 const PRICE = reportPrice(URLS.length);
 
-// A database for account 7 that debits, refunds and stores reports the way credits/reports.ts asks it to.
+// A database for account 7 (reports of other accounts may be seeded) that debits, refunds and stores reports the way credits/reports.ts asks it to.
 function ledger(balance: number) {
 	const state = { balance, reports: new Map<string, Row>(), keys: new Map<unknown, string>() };
 	const db: Db = async (batch) => {
 		const [{ sql, params }] = batch as [Statement];
 		if (sql.includes('FROM access_tokens')) return { ok: true, results: [{ rows: [{ account_id: '7', auth_time: '2026-01-01 00:00:00' }] }] };
+		const rows = [...state.reports.values()];
+		// Only the exact daily query is answered: one that drops the account or the key condition gets no row.
+		if (sql === 'SELECT (SELECT COUNT(*) FROM reports WHERE account_id = ? AND created_at > NOW() - INTERVAL 1 DAY) AS n, EXISTS (SELECT 1 FROM reports WHERE account_id = ? AND request_key = ?) AS retry') {
+			const today = { n: String(rows.filter((row) => row.account_id === params[0]).length), retry: rows.some((row) => row.account_id === params[1] && row.request_key === params[2]) ? '1' : '0' };
+			return { ok: true, results: [{ rows: [today] }] };
+		}
 		if (sql.startsWith('INSERT INTO reports')) {
 			if (state.keys.has(params[1])) return { ok: false, code: 'ER_DUP_ENTRY', statement: 0 };
 			if (state.balance < Number(params[4])) return { ok: false, code: 'ER_CHECK_CONSTRAINT_VIOLATED', statement: 3 };
 			const id = String(state.reports.size + 1);
 			state.keys.set(params[1], id);
-			state.reports.set(id, { id, query: params[2] ?? null, sources: JSON.parse(String(params[3])), price: String(params[4]), status: 'pending', body: null, created_at: '2026-01-02 00:00:00' });
+			state.reports.set(id, { id, account_id: params[0] ?? null, request_key: params[1] ?? null, query: params[2] ?? null, sources: JSON.parse(String(params[3])), price: String(params[4]), status: 'pending', body: null, created_at: '2026-01-02 00:00:00' });
 			state.balance -= Number(params[4]);
 			return { ok: true, results: [{ insertId: id }, {}, {}, { affectedRows: 1 }] };
 		}
@@ -97,4 +103,21 @@ test('a stale price is refused with the current one, a short balance with insuff
 	const short = await order('key-0000000000000005');
 	assert.deepEqual([short.statusCode, short.json(), state.balance, state.reports.size], [422, { error: 'insufficient_credits' }, PRICE - 1, 0]);
 	assert.equal((await order('short')).statusCode, 400);
+});
+
+test('an account gets 5 report orders a minute and 20 reports a day, failed ones included, before any Keenable call', async () => {
+	const sent = upstream('ok');
+	const { order, state } = reportApp(100);
+	const codes = [];
+	for (let i = 0; i < 6; i++) codes.push((await order(`minute-key-00000000${i}`)).statusCode);
+	assert.deepEqual(codes, [201, 201, 422, 422, 422, 429]);
+	const limited = reportApp(10_000);
+	for (let i = 0; i < 20; i++) limited.state.reports.set(`other-${i}`, { id: `other-${i}`, account_id: '8', status: 'failed' });
+	assert.equal((await limited.order('day-key-0000000000')).statusCode, 201);
+	for (let i = 0; i < 19; i++) limited.state.reports.set(String(i + 2), { id: String(i + 2), account_id: '7', status: 'failed' });
+	const fetches = sent.length;
+	const response = await limited.order('day-key-0000000001');
+	assert.deepEqual([response.statusCode, response.json(), sent.length, limited.state.balance], [429, { error: 'daily_limit' }, fetches, 10_000 - PRICE]);
+	assert.deepEqual((await limited.order('day-key-0000000000')).json().status, 'done');
+	assert.equal(state.balance, 100 - 2 * PRICE);
 });
