@@ -35,7 +35,7 @@ function hits(camera: Camera, n: number): [number, number][] {
 		const length = Math.hypot(...ray);
 		const b = ray.reduce((sum, value, k) => sum + (value / length) * position[k]!, 0);
 		const discriminant = b * b - position.reduce((sum, value) => sum + value * value, 0) + 1;
-		if (discriminant < 0) continue;
+		if (discriminant < 0 || b >= 0) continue;
 		const hit = ray.map((value, k) => position[k]! + (value / length) * (-b - Math.sqrt(discriminant)));
 		points.push([(Math.atan2(hit[2]!, hit[0]!) * 180) / Math.PI, (Math.asin(hit[1]!) * 180) / Math.PI]);
 	}
@@ -52,7 +52,7 @@ test('looking straight down, the tile under the camera is there at about zoomFor
 });
 
 test('tilted views up to the horizon have no gaps, with fine tiles near and coarse ones far, and stay well inside the cache', () => {
-	const tilted = [[0.001, 60, 30], [0.05, 60, 0], [0.5, 60, 200], [2, 45, 90], [0.01, 0, 0]] as const;
+	const tilted = [[0.001, 60, 30], [0.05, 60, 0], [0.5, 60, 200], [2, 45, 90], [0.01, 0, 0], [0.0001, 85, 30], [0.01, 85, 0], [0.5, 85, 120]] as const;
 	for (const [altitude, tilt, heading] of tilted) {
 		const camera = { lon: 13.4, lat: 52.5, altitude, tilt: (tilt * Math.PI) / 180, heading: (heading * Math.PI) / 180, fov: Math.PI / 4, aspect: 1.5 };
 		const [tiles, points] = [visibleTiles(camera), hits(camera, 65)];
@@ -64,8 +64,8 @@ test('tilted views up to the horizon have no gaps, with fine tiles near and coar
 	assert.ok(hits(slanted, 65).length < 65 * 65, 'the horizon is in view');
 	const [near, far] = [52.5, 62].map((lat) => Number(covering(visibleTiles(slanted), 13.4, lat)?.split('/')[0]));
 	assert.ok(near! > far!, `near z${near}, far z${far}`);
-	const steep = { ...slanted, altitude: 0.01, tilt: (80 * Math.PI) / 180 };
-	for (const [lon, lat] of hits(steep, 3).slice(0, 1)) assert.ok(ndcOf(steep)(lon, lat)[2]! > 0, 'at 80°, steeper than the controls allow, the bottom edge is clipped by the near plane');
+	const steep = { ...slanted, altitude: 0.01, tilt: (85 * Math.PI) / 180 };
+	for (const [lon, lat] of hits(steep, 3).slice(0, 1)) assert.ok(ndcOf(steep)(lon, lat)[2]! > 0, 'at the steepest tilt the controls allow, 85°, the bottom edge is clipped by the near plane');
 });
 
 // The normalised device coordinates of (lon, lat) on the surface for a camera.

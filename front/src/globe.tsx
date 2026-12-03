@@ -9,7 +9,7 @@ import { bootGlobe } from './globe-boot.ts';
 const [GLOBE, BACKGROUND] = [[0.97, 0.97, 0.97, 1], [1, 1, 1, 1]];
 
 // Starts the renderer on the canvas; false without WebGPU. Dragging moves the view along the screen, middle-dragging tilts
-// it (up to 60°, up and down) and turns it (left and right), the wheel (and trackpad pinch) changes the altitude, and the
+// it (up to 85°, nearly parallel to the ground, up and down) and turns it (left and right), the wheel (and trackpad pinch) changes the altitude, and the
 // latitude stays within ±85° because the camera frame degenerates at the poles.
 async function start(canvas: HTMLCanvasElement): Promise<boolean> {
 	const renderer = await createRenderer(canvas, GLOBE!, BACKGROUND!);
@@ -18,7 +18,7 @@ async function start(canvas: HTMLCanvasElement): Promise<boolean> {
 	const camera: Camera = { lon: 10, lat: 45, altitude: 2, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 };
 	canvas.addEventListener('pointermove', (event) => {
 		if (event.buttons === 4) {
-			camera.tilt = Math.max(0, Math.min(Math.PI / 3, camera.tilt - event.movementY * 0.005));
+			camera.tilt = Math.max(0, Math.min((85 * Math.PI) / 180, camera.tilt - event.movementY * 0.005));
 			camera.heading += event.movementX * 0.005;
 		}
 		if (event.buttons !== 1) return;
