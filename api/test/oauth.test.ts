@@ -6,7 +6,7 @@ import { fakeDb, TEST_CONFIG } from './helpers.ts';
 
 const CALLBACK = `${TEST_CONFIG.publicOrigin}/app/callback`;
 const QUERY = { response_type: 'code', client_id: 'front', redirect_uri: CALLBACK, code_challenge: 'c'.repeat(43), code_challenge_method: 'S256', state: 's1' };
-const SESSION = { account_id: '7', created_at: '2026-01-01 00:00:00', scope: 'full' };
+const SESSION = { account_id: '7', created_at: '2026-01-01 00:00:00' };
 
 async function authorize(query: Record<string, string>, rows = [SESSION]) {
 	const { db, statements } = fakeDb(rows);
@@ -31,8 +31,8 @@ test('a request without an S256 challenge goes back to the client as invalid_req
 	assert.deepEqual([response.statusCode, response.headers.location], [400, undefined]);
 });
 
-test('without a full session (none, or enroll-only), or with prompt=login, the user is sent to sign-in with the request', async () => {
-	for (const [query, rows] of [[QUERY, []], [QUERY, [{ ...SESSION, scope: 'enroll' }]], [{ ...QUERY, prompt: 'login' }, [SESSION]]] as const) {
+test('without a session, or with prompt=login, the user is sent to sign-in with the request', async () => {
+	for (const [query, rows] of [[QUERY, []], [{ ...QUERY, prompt: 'login' }, [SESSION]]] as const) {
 		const { location, statements } = await authorize(query, [...rows]);
 		assert.equal(location.pathname, '/app/sign-in');
 		assert.deepEqual(Object.fromEntries(location.searchParams), QUERY);

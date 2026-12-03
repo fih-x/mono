@@ -9,18 +9,18 @@ import { fakeDb, TEST_CONFIG } from './helpers.ts';
 test('session cookie is __Host-, HttpOnly, Secure, SameSite=Lax and only its hash is stored', async () => {
 	const { db, statements } = fakeDb();
 	const app = buildApp(TEST_CONFIG, db, { write() {} });
-	app.get('/test/session', async (_request, reply) => startSession(db, reply, '7', 'full').then(() => ({})));
+	app.get('/test/session', async (_request, reply) => startSession(db, reply, '7').then(() => ({})));
 	const response = await app.inject({ method: 'GET', url: '/test/session' });
 	const header = String(response.headers['set-cookie']);
 	assert.match(header, /^__Host-session=[\w-]{43}; Max-Age=604800; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
 	const token = header.split(/[=;]/)[1] ?? '';
-	assert.deepEqual(statements[0]?.params, [hashToken(token), '7', 'full']);
+	assert.deepEqual(statements[0]?.params, [hashToken(token), '7']);
 });
 
 test('a rejected session insert sets no cookie', async () => {
 	const db: Db = async () => ({ ok: false, code: 'ER_NO_REFERENCED_ROW_2', statement: 0 });
 	const app = buildApp(TEST_CONFIG, db, { write() {} });
-	app.get('/test/session', async (_request, reply) => startSession(db, reply, '7', 'full').then(() => ({})));
+	app.get('/test/session', async (_request, reply) => startSession(db, reply, '7').then(() => ({})));
 	const response = await app.inject({ method: 'GET', url: '/test/session' });
 	assert.equal(response.statusCode, 500);
 	assert.equal(response.headers['set-cookie'], undefined);

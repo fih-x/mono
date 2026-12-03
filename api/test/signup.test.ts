@@ -16,7 +16,7 @@ async function signup(insert: Outcome, state?: string, callbackProvider = 'googl
 		statements.push(...batch);
 		const [{ sql, params }] = batch as [Statement];
 		if (sql.startsWith('INSERT INTO accounts')) return insert;
-		if (sql.startsWith('INSERT INTO sessions')) sessions.set(params[0], { account_id: params[1] ?? null, created_at: '2026-01-01 00:00:00', scope: params[2] ?? null });
+		if (sql.startsWith('INSERT INTO sessions')) sessions.set(params[0], { account_id: params[1] ?? null, created_at: '2026-01-01 00:00:00' });
 		const session = sql.includes('FROM sessions') ? sessions.get(params[0]) : undefined;
 		return { ok: true, results: [{ rows: sql.includes('FROM identities') ? identities : session === undefined ? [] : [session], affectedRows: 1 }] };
 	};
@@ -49,20 +49,20 @@ test('a provider error callback clears the flow cookie and goes to sign-in', asy
 	assert.equal(statements.length, 0);
 });
 
-test('an unknown identity signs up: account, identity and a full session, then /app/; nothing secret is logged', async () => {
+test('an unknown identity signs up: account, identity and a session, then /app/; nothing secret is logged', async () => {
 	const { start, callback, statements, log } = await signup(CREATED);
-	assert.match(String(start.headers['set-cookie']), /^__Host-oauth=google\.start\.[\w-]{43}\.[\w-]{43}; Max-Age=600; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
+	assert.match(String(start.headers['set-cookie']), /^__Host-oauth=google\.[\w-]{43}\.[\w-]{43}; Max-Age=600; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
 	assert.equal(callback.headers.location, '/app/');
-	assert.deepEqual(statements.map((statement) => statement.params.slice(1)), [['g1'], [], ['g1'], ['7', 'full']]);
+	assert.deepEqual(statements.map((statement) => statement.params.slice(1)), [['g1'], [], ['g1'], ['7']]);
 	assert.match(String(callback.headers['set-cookie']), /__Host-session=[\w-]{43}; Max-Age=604800;/);
 	for (const secret of ['CODE_SENTINEL', 'a@x.test', 'provider-token', '__Host-oauth=']) assert.ok(!log.includes(secret), secret);
 });
 
-test('a known identity logs in with a full session and creates nothing, matched by provider and subject only', async () => {
+test('a known identity logs in with a session and creates nothing, matched by provider and subject only', async () => {
 	const { callback, statements } = await signup(CREATED, undefined, 'google', undefined, [{ account_id: '7' }]);
 	assert.equal(callback.headers.location, '/app/');
 	assert.match(String(statements[0]?.sql), /FROM identities WHERE provider = \? AND subject = \?$/);
-	assert.deepEqual(statements.map((statement) => statement.params.slice(1)), [['g1'], ['7', 'full']]);
+	assert.deepEqual(statements.map((statement) => statement.params.slice(1)), [['g1'], ['7']]);
 });
 
 test('after a provider login, authorize issues a code for the account', async () => {
