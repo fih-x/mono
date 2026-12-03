@@ -3,7 +3,7 @@ import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { Candidate, Report } from '../search.ts';
 import { Icon } from './Icon.tsx';
-import { Facts } from './Primitives.tsx';
+import { Reply } from './Reply.tsx';
 
 function onSelectionChange(callback: () => void) {
 	document.addEventListener('selectionchange', callback);
@@ -21,7 +21,7 @@ function selectedText(container: Element | null): string {
 export function CandidateList({ candidates, selected, onSelect }: { candidates: Candidate[]; selected?: Candidate; onSelect: (candidate: Candidate) => void }) {
 	return (
 		<nav className="candidates" aria-labelledby="candidates-title">
-			<div className="head"><h3 id="candidates-title" className="label">Candidates</h3><span className="mono">{candidates.length}</span></div>
+			<div className="head"><h3 id="candidates-title" className="label">Candidates</h3><span className="label muted">{candidates.length}</span></div>
 			<ul>
 				{candidates.map((candidate) => (
 					<li key={candidate.id}>
@@ -35,7 +35,7 @@ export function CandidateList({ candidates, selected, onSelect }: { candidates: 
 	);
 }
 
-// The generated document on a candidate; text marked in it can be handed to the chat as context.
+// The site report, rendered from its Markdown in the cutout; text marked in it can be handed to the chat as context.
 function ReportPage({ candidate, report, onQuote }: { candidate: Candidate; report: Report | undefined; onQuote: (text: string) => void }) {
 	const page = useRef<HTMLElement>(null);
 	const selected = useSyncExternalStore(onSelectionChange, () => selectedText(page.current));
@@ -46,20 +46,7 @@ function ReportPage({ candidate, report, onQuote }: { candidate: Candidate; repo
 	return (
 		<div className="report">
 			<article ref={page} className="page">
-				<p className="label">Site report</p>
-				<h2>{candidate.name}</h2>
-				{report === undefined ? <p className="mono muted">no report yet</p> : (
-					<>
-						<p className="mono muted">{report.meta}</p>
-						<hr />
-						<h3>Summary</h3>
-						<p>{report.summary}</p>
-						<h3>Key data</h3>
-						<Facts facts={report.facts} />
-						<h3>Risks</h3>
-						<ul>{report.risks.map((risk) => <li key={risk}>– {risk}</li>)}</ul>
-					</>
-				)}
+				{report === undefined ? <><h1>{candidate.name}</h1><p className="muted">No report yet.</p></> : <Reply text={report.markdown} />}
 			</article>
 			{selected === '' ? null : <button type="button" className="button secondary sm quote" onClick={quote}>Add selection to chat</button>}
 		</div>
@@ -73,15 +60,15 @@ export function CandidateView({ candidate, candidates, report, onSelect, onClose
 	return (
 		<section className="candidate" aria-labelledby="candidate-title">
 			<header className="toolbar">
-				<button type="button" className="icon-button ghost" aria-label="back to the deep search" onClick={onClose}><Icon name="arrow-left" /></button>
+				<button type="button" className="icon-button ghost" aria-label="back to the extended research" onClick={onClose}><Icon name="arrow-left" /></button>
 				<div className="title">
 					<h2 id="candidate-title">{candidate.name}</h2>
-					<p className="mono muted">candidate {candidate.index} of {candidates.length}</p>
+					<p className="label muted">site {candidate.index} of {candidates.length}</p>
 				</div>
 				{view === 'report' ? (
 					<>
-						<button type="button" className="icon-button outline" aria-label="previous candidate" disabled={at === 0} onClick={() => onSelect(candidates[at - 1]!)}><Icon name="chevron-left" /></button>
-						<button type="button" className="icon-button outline" aria-label="next candidate" disabled={at === candidates.length - 1} onClick={() => onSelect(candidates[at + 1]!)}><Icon name="chevron-right" /></button>
+						<button type="button" className="icon-button ghost" aria-label="previous site" disabled={at === 0} onClick={() => onSelect(candidates[at - 1]!)}><Icon name="chevron-left" /></button>
+						<button type="button" className="icon-button ghost" aria-label="next site" disabled={at === candidates.length - 1} onClick={() => onSelect(candidates[at + 1]!)}><Icon name="chevron-right" /></button>
 					</>
 				) : null}
 				<ToggleGroup className="segmented" aria-label="view" value={[view]} onValueChange={([next]) => next === undefined || setView(next as typeof view)}>
