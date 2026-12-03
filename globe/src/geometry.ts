@@ -37,12 +37,16 @@ const EDGE = [0, 0.5].flatMap((t) => [[t, 0], [1, t], [1 - t, 1], [0, 1 - t]]) a
 // The tiles to draw for a camera, each at the level of detail its distance asks for, so a tilted view gets fine tiles
 // nearby and coarse ones towards the horizon. From the whole world down, a tile is dropped once it lies beyond the horizon
 // or outside the view cone, and split while it looks bigger than about a quarter of the view (zoomFor's density at nadir).
-export function visibleTiles(camera: Camera): Set<string> {
+// The tiles of the `previous` frame keep their level until the threshold is passed by a factor √2 either way, so the small
+// distance changes of an orbiting eye (turning the heading) do not switch levels back and forth.
+export function visibleTiles(camera: Camera, previous: Set<string>): Set<string> {
 	const [position, forward] = cameraFrame(camera);
 	const distance = Math.sqrt(dot(position, position));
 	const [below, horizon] = [scale(position, 1 / distance), Math.acos(1 / distance)];
 	const [half, angle] = [Math.tan(camera.fov / 2), (a: Vec3, b: Vec3) => Math.acos(Math.max(-1, Math.min(1, dot(a, b))))];
 	const view = Math.atan(half * Math.sqrt(1 + camera.aspect ** 2));
+	const split = new Set<string>();
+	for (const key of previous) for (let [z, x, y] = key.split('/').map(Number) as [number, number, number]; z > 0; [z, x, y] = [z - 1, x >> 1, y >> 1]) split.add(tileKey(z - 1, x >> 1, y >> 1));
 	const tiles = new Set<string>();
 	const visit = (z: number, x: number, y: number) => {
 		const center = toSphere(...lonLatOf(z, x + 0.5, y + 0.5));
@@ -52,7 +56,8 @@ export function visibleTiles(camera: Camera): Set<string> {
 		const [range, chord] = [Math.sqrt(dot(toTile, toTile)), 2 * Math.sin(radius / 2)];
 		// Outside the view cone; a tile whose bounding sphere holds the camera is always kept.
 		if (range > chord && angle(scale(toTile, 1 / range), forward) - Math.asin(chord / range) > view) return;
-		if (z === MAX_ZOOM || chord / range <= 0.85 * half) tiles.add(tileKey(z, x, y));
+		const key = tileKey(z, x, y);
+		if (z === MAX_ZOOM || chord / range <= 0.85 * half * (previous.has(key) ? Math.SQRT2 : split.has(key) ? Math.SQRT1_2 : 1)) tiles.add(key);
 		else for (let k = 0; k < 4; k++) visit(z + 1, 2 * x + (k & 1), 2 * y + (k >> 1));
 	};
 	visit(0, 0, 0);

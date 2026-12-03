@@ -112,6 +112,8 @@ test('tiles shown in full stay drawn when a neighbour in view is missing again, 
 	layer.draw(pass, frame);
 	performance.now = now;
 	assert.deepEqual(drawn.filter((key) => key.startsWith('1/')).sort(), ['1/0/0', '1/0/1', '1/1/0']);
+	// The frame's visible tiles are kept for the next one, which holds their levels (visibleTiles).
+	assert.deepEqual([...layer.visible].sort(), ['1/0/0', '1/0/1', '1/1/0', '1/1/1']);
 });
 
 test('every building face is drawn before any line, since lines write no depth to protect them', () => {

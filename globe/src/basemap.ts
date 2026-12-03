@@ -52,6 +52,8 @@ export class BaseMapLayer implements Layer {
 	readonly failed = new Map<string, number>();
 	// When each visible tile came into view: a cached tile fades in from then rather than appearing at once.
 	readonly since = new Map<string, number>();
+	// Last frame's visible tiles, which keep their level of detail within a margin (visibleTiles).
+	visible = new Set<string>();
 	// The visible tiles drawn in full: rotating the view must not hide them again while a new neighbour loads.
 	readonly shown = new Set<string>();
 	gpu!: Gpu;
@@ -85,7 +87,7 @@ export class BaseMapLayer implements Layer {
 	}
 
 	draw(pass: GPURenderPassEncoder, frame: Frame): void {
-		const visible = visibleTiles(frame.camera);
+		const visible = (this.visible = visibleTiles(frame.camera, this.visible));
 		stream(this.retryable(streamed(visible, this.pending)), this.cache, this.pending, (key, signal) => this.load(key, signal));
 		const now = performance.now();
 		for (const key of visible) if (!this.since.has(key)) this.since.set(key, now);
