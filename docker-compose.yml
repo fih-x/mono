@@ -57,6 +57,8 @@ services:
     environment:
       API_HOST: 0.0.0.0
       API_PORT: '3100'
+      # back reaches api over the compose default network; nothing else on a private address can reach api's port.
+      TRUST_PROXY: uniquelocal
       PUBLIC_ORIGIN: http://localhost:${PORT:?set PORT in .env}
       DATABASE_URL: http://${INTERNAL_NET}.10:3101
       DATABASE_TOKEN_FILE: /run/secrets/database-token

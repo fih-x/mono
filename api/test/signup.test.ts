@@ -82,3 +82,13 @@ test('signup start is rate-limited per client', async () => {
 	for (let i = 0; i < 11; i++) codes.push((await app.inject({ url: '/api/auth/oauth/google/start' })).statusCode);
 	assert.deepEqual([codes[9], codes[10]], [302, 429]);
 });
+
+test('behind the configured proxy (here a compose subnet) each client address gets its own rate-limit bucket; an untrusted peer cannot pick one', async () => {
+	const app = buildApp({ ...TEST_CONFIG, trustProxy: '10.0.0.0/8' }, async () => ({ ok: true, results: [] }), { write() {} });
+	const start = (forwardedFor: string, remoteAddress = '10.0.0.5') => app.inject({ url: '/api/auth/oauth/google/start', remoteAddress, headers: { 'x-forwarded-for': forwardedFor } });
+	for (let i = 0; i < 10; i++) assert.equal((await start('203.0.113.1')).statusCode, 302);
+	assert.equal((await start('203.0.113.1')).statusCode, 429);
+	assert.equal((await start('203.0.113.2')).statusCode, 302);
+	for (let i = 0; i < 10; i++) await start(`198.51.100.${i}`, '192.0.2.9');
+	assert.equal((await start('198.51.100.99', '192.0.2.9')).statusCode, 429);
+});
