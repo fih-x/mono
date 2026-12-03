@@ -1,11 +1,14 @@
 import type { Config } from '../src/config.ts';
+import type { CreditsConfig } from '../src/credits/config.ts';
 import type { Db, Row, Statement } from '../src/db.ts';
 
-export const TEST_CONFIG: Config = {
+export const TEST_CONFIG: Config & CreditsConfig = {
 	port: 0,
 	publicOrigin: 'https://mono.test',
 	databaseUrl: 'http://database.test',
 	databaseToken: 'database-token',
+	webhookSecret: 'webhook-secret',
+	products: new Map(),
 };
 
 // Records every statement and answers each with the given rows.
