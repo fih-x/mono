@@ -1,0 +1,98 @@
+import { tileSegments, visibleTiles, type Vec3 } from './geometry.ts';
+import { decodeTile } from './mvt.ts';
+import { COPY_DST, DEPTH_FORMAT, FRAME_WGSL, UNIFORM, VERTEX, type Frame, type Gpu, type Layer } from './renderer.ts';
+import { STYLES, styleOf } from './style.ts';
+import { stream, TileCache } from './tiles.ts';
+
+// OpenStreetMap vector tiles (OpenMapTiles schema) from OpenFreeMap; its TileJSON names the current planet build.
+const TILEJSON = 'https://tiles.openfreemap.org/planet';
+
+// Each segment is a screen-space quad of its style's width, with a soft 1 px edge and a slight per-segment wobble.
+const LINES_WGSL = /* wgsl */ `${FRAME_WGSL}
+@group(0) @binding(1) var<uniform> styles: array<vec4f, 16>;
+@group(1) @binding(0) var<uniform> tile: vec4f;
+struct Line { @builtin(position) position: vec4f, @location(0) color: vec4f, @location(1) edge: f32, @location(2) half: f32 }
+@vertex fn lineVertex(@builtin(vertex_index) i: u32, @builtin(instance_index) n: u32, @location(0) a: vec3f, @location(1) b: vec3f, @location(2) style: f32) -> Line {
+	let k = u32(style);
+	let clipA = frame.viewProj * vec4f(tile.xyz + a, 1.0);
+	let clipB = frame.viewProj * vec4f(tile.xyz + b, 1.0);
+	let screen = frame.viewport.xy * 0.5;
+	let dir = normalize((clipB.xy / clipB.w - clipA.xy / clipA.w) * screen + vec2f(1e-6, 0.0));
+	let side = select(-1.0, 1.0, i == 1u || i == 4u || i == 5u);
+	let clip = select(clipA, clipB, i == 2u || i == 3u || i == 5u);
+	let half = styles[2u * k + 1u].x * 0.5 + 0.5;
+	let wobble = (fract(sin(f32(n) * 12.9898) * 43758.5453) - 0.5) * 0.4;
+	let offset = vec2f(-dir.y, dir.x) * (side * half + wobble) / screen;
+	return Line(vec4f(clip.xy + offset * clip.w, clip.z, clip.w), styles[2u * k], side * half, half);
+}
+@fragment fn lineFragment(in: Line) -> @location(0) vec4f {
+	return vec4f(in.color.rgb, in.color.a * clamp(in.half - abs(in.edge), 0.0, 1.0));
+}`;
+
+type GpuTile = { center: Vec3; segments: GPUBuffer; count: number; offset: GPUBuffer; group: GPUBindGroup };
+
+export class BaseMapLayer implements Layer {
+	readonly template: Promise<string> = fetch(TILEJSON).then(async (response) => (await response.json()).tiles[0]);
+	readonly cache = new TileCache<GpuTile>(256, (tile) => (tile.segments.destroy(), tile.offset.destroy()));
+	readonly pending = new Map<string, AbortController>();
+	gpu!: Gpu;
+	pipeline!: GPURenderPipeline;
+	group!: GPUBindGroup;
+
+	attach(gpu: Gpu): void {
+		const module = gpu.device.createShaderModule({ code: LINES_WGSL });
+		const attributes: GPUVertexAttribute[] = [0, 1, 2].map((location) => ({ shaderLocation: location, offset: location * 12, format: location === 2 ? 'float32' : 'float32x3' }));
+		const blend = { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } as const;
+		this.pipeline = gpu.device.createRenderPipeline({
+			layout: 'auto',
+			vertex: { module, buffers: [{ arrayStride: 28, stepMode: 'instance', attributes }] },
+			fragment: { module, targets: [{ format: gpu.format, blend }] },
+			depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'less' },
+		});
+		const styles = gpu.device.createBuffer({ size: 256, usage: UNIFORM | COPY_DST });
+		gpu.device.queue.writeBuffer(styles, 0, new Float32Array(STYLES.flatMap(([r, g, b, a, width]) => [r!, g!, b!, a!, width!, 0, 0, 0])));
+		this.group = gpu.device.createBindGroup({ layout: this.pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: gpu.frame } }, { binding: 1, resource: { buffer: styles } }] });
+		this.gpu = gpu;
+	}
+
+	draw(pass: GPURenderPassEncoder, frame: Frame): void {
+		const wanted = visibleTiles(frame.camera, frame.zoom);
+		stream(wanted, this.cache, this.pending, (key, signal) => this.load(key, signal));
+		pass.setPipeline(this.pipeline);
+		pass.setBindGroup(0, this.group);
+		for (const key of wanted) {
+			const tile = this.cache.get(key);
+			if (tile === undefined || tile.count === 0) continue;
+			// The tile centre minus the camera, taken in float64, so only small offsets reach float32.
+			this.gpu.device.queue.writeBuffer(tile.offset, 0, new Float32Array([0, 1, 2, 3].map((k) => (k < 3 ? tile.center[k]! - frame.eye[k]! : 0))));
+			pass.setBindGroup(1, tile.group);
+			pass.setVertexBuffer(0, tile.segments);
+			pass.draw(6, tile.count);
+		}
+	}
+
+	// A failed or aborted fetch only ends the tile's wait: the next frame asks for it again while it is still visible.
+	load(key: string, signal: AbortSignal): void {
+		const [z, x, y] = key.split('/').map(Number) as [number, number, number];
+		this.template
+			.then((template) => fetch(template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y)), { signal }))
+			.then(async (response) => {
+				if (!response.ok) throw new Error(`tile ${key}: ${response.status}`);
+				const { center, segments } = tileSegments(z, x, y, decodeTile(new Uint8Array(await response.arrayBuffer())), styleOf);
+				// The tile left the view while loading: a newer load may own its key now, so this one leaves no trace.
+				if (signal.aborted) return;
+				const device = this.gpu.device;
+				const buffer = device.createBuffer({ size: Math.max(28, segments.byteLength), usage: VERTEX | COPY_DST });
+				device.queue.writeBuffer(buffer, 0, segments);
+				const offset = device.createBuffer({ size: 16, usage: UNIFORM | COPY_DST });
+				const group = device.createBindGroup({ layout: this.pipeline.getBindGroupLayout(1), entries: [{ binding: 0, resource: { buffer: offset } }] });
+				this.cache.set(key, { center, segments: buffer, count: segments.length / 7, offset, group });
+			})
+			.then(() => signal.aborted || this.pending.delete(key), () => signal.aborted || this.pending.delete(key));
+	}
+
+	detach(): void {
+		for (const controller of this.pending.values()) controller.abort();
+		for (const tile of this.cache.entries.values()) this.cache.onEvict(tile);
+	}
+}
