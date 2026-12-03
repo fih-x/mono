@@ -16,8 +16,8 @@ const CALLBACK_QUERY = {
 
 type Route = { Params: { provider: ProviderName }; Querystring: { code?: string; state?: string } };
 
-// Google/GitHub never log in. `start` creates an account (an existing identity or email is sent to our own passkey sign-in);
-// `recover` re-verifies an existing identity. Both end in an enrollment session that may only register one passkey.
+// Google/GitHub sign in and sign up: a known identity logs in, an unknown one creates its account. Identities are matched by
+// (provider, subject) only, never by email; an email already used by another identity is sent to sign-in as account_exists.
 export async function signupRoutes(app: FastifyInstance, options: { publicOrigin: string; productName: string; db: Db; providers: Config['providers'] }) {
 	await app.register(rateLimit, { global: false });
 	const client = (provider: ProviderName) => ({ ...options.providers[provider], redirectUri: `${options.publicOrigin}/api/auth/oauth/${provider}/callback`, userAgent: options.productName });
@@ -31,19 +31,17 @@ export async function signupRoutes(app: FastifyInstance, options: { publicOrigin
 
 	app.get<Route>('/api/auth/oauth/:provider/callback', { schema: { params: PARAMS, querystring: CALLBACK_QUERY }, config: { rateLimit: RATE_LIMIT } }, async (request, reply) => {
 		const { provider } = request.params;
-		const [flowProvider, intent, state, verifier] = String(request.cookies[FLOW_COOKIE]).split('.');
+		const [flowProvider, , state, verifier] = String(request.cookies[FLOW_COOKIE]).split('.');
 		reply.clearCookie(FLOW_COOKIE, COOKIE_OPTIONS);
 		// The provider answers ?error=… without a code when the user declines or it fails.
 		if (request.query.code === undefined) return reply.redirect('/app/sign-in?error=provider_error');
 		if (flowProvider !== provider || verifier === undefined || state !== request.query.state) return reply.code(400).send({ error: 'invalid_state' });
 		const profile = await fetchProfile(provider, client(provider), request.query.code, verifier);
 		if (profile === null) return reply.code(400).send({ error: 'unverified_email' });
-		if (intent === 'recover') {
-			// Found by provider identity only, never by email; an unknown identity creates nothing.
-			const [identity] = await selectRows(options.db, 'SELECT account_id FROM identities WHERE provider = ? AND subject = ?', [provider, profile.subject]);
-			if (identity === undefined) return reply.redirect('/app/sign-in?error=no_account');
-			await startSession(options.db, reply, String(identity.account_id), 'enroll');
-			return reply.redirect('/app/security');
+		const [identity] = await selectRows(options.db, 'SELECT account_id FROM identities WHERE provider = ? AND subject = ?', [provider, profile.subject]);
+		if (identity !== undefined) {
+			await startSession(options.db, reply, String(identity.account_id), 'full');
+			return reply.redirect('/app/');
 		}
 		const outcome = await options.db([
 			{ sql: 'INSERT INTO accounts (email, created_at) VALUES (?, NOW())', params: [profile.email] },
@@ -51,7 +49,7 @@ export async function signupRoutes(app: FastifyInstance, options: { publicOrigin
 		]);
 		if (!outcome.ok && outcome.code === 'ER_DUP_ENTRY') return reply.redirect('/app/sign-in?error=account_exists');
 		if (!outcome.ok) throw new Error(`signup rejected: ${outcome.code}`);
-		await startSession(options.db, reply, String(outcome.results[0]?.insertId), 'enroll');
-		return reply.redirect('/app/security');
+		await startSession(options.db, reply, String(outcome.results[0]?.insertId), 'full');
+		return reply.redirect('/app/');
 	});
 }
