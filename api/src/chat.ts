@@ -24,9 +24,14 @@ const SYSTEM = `You are the assistant of a location intelligence product that co
 
 For web searches, use the Keenable tools: search_web_pages to find pages, fetch_page_content when the snippets are not enough. Search whenever current or local facts matter. Before your first search, write one short sentence acknowledging the request and saying what you are about to look up, so the user sees a reply right away; then run the searches.
 
-Whenever an answer contains structured data, such as a list of places, comparisons, figures or options, present it as a Markdown table. Give every table a Source column, and fill it in each row with the URL that row's data came from; write "n/a" when a row has no web source. Give every item its own row: never collapse several items into one row or into a summary line such as "and 5 more".
+Write each message as one complete JSON array of objects: no Markdown, no code fences, no text outside the array. The acknowledgement before your searches is its own message, such as [{"type": "info", "msg": "Looking up ..."}]; the answer after the searches is a second array. Every object has a "type" field, one of:
+- "info": a statement or answer, in a "msg" string.
+- "question": a question back to the user, such as a detail you need before searching, in a "msg" string.
+- "candidates_list": structured results from your Keenable searches, such as places, comparisons, figures or options. "schema" is the list of column names, ending with "Source"; "list" holds one object per item, keyed by exactly the schema's column names, with Source set to the URL that item's data came from, or "n/a". Give every item its own entry: never collapse several items into one entry or into a summary such as "and 5 more".
 
-Mention missing data, unavailable sources and suggestions for further research only in a final section titled "more:", never in the main answer. Leave the section out when there is nothing to add.`;
+Example answer: [{"type": "candidates_list", "schema": ["Name", "Address", "Source"], "list": [{"Name": "Example Cowork", "Address": "Hardstrasse 1, Zurich", "Source": "https://example.com/cowork"}]}, {"type": "info", "msg": "more: ..."}]
+
+Mention missing data, unavailable sources and suggestions for further research only in a final "info" object whose msg starts with "more:", never in the other objects. Leave it out when there is nothing to add.`;
 const MESSAGE_BODY = { type: 'object', required: ['message'], additionalProperties: false, properties: { message: { type: 'string', minLength: 1, maxLength: 8000 } } };
 
 export async function chatRoutes(app: FastifyInstance, { db, apiKey, keenableApiKey }: { db: Db; apiKey: string; keenableApiKey: string }) {
@@ -67,26 +72,37 @@ export async function chatRoutes(app: FastifyInstance, { db, apiKey, keenableApi
 			system: SYSTEM,
 			messages: [...messages, { role: 'user', content: message }],
 		});
-		let streamed = false;
-		stream.on('text', (text) => {
-			streamed = true;
-			reply.raw.write(`data: ${JSON.stringify(text)}\n\n`);
-		});
-		// Text blocks around tool calls, such as the acknowledgement and the answer after the searches, are separate paragraphs.
-		let textBlocks = 0;
-		stream.on('streamEvent', (event) => {
-			if (event.type === 'content_block_start' && event.content_block.type === 'text' && textBlocks++ > 0) reply.raw.write(`data: ${JSON.stringify('\n\n')}\n\n`);
+		// Each text block, such as the acknowledgement before the searches and the answer after them, is a JSON array of objects;
+		// their objects stream as one array, and a block that is not valid JSON becomes an info object.
+		let output = '';
+		let written = Promise.resolve();
+		const write = (piece: string) => {
+			output += piece;
+			reply.raw.write(`data: ${JSON.stringify(piece)}\n\n`);
+		};
+		stream.on('contentBlock', (block) => {
+			if (block.type !== 'text') return;
+			written = written
+				.then((): unknown[] => [JSON.parse(block.text)].flat())
+				.catch(() => [{ type: 'info', msg: block.text }])
+				.then((objects) => objects.forEach((object) => {
+					const element = typeof object === 'object' && object !== null && !Array.isArray(object) ? object : { type: 'info', msg: JSON.stringify(object) };
+					write(`${output === '' ? '[' : ','}${JSON.stringify(element)}`);
+				}));
 		});
 		reply.raw.on('close', () => stream.abort());
 		// Logs the error class only: API errors can quote the request.
 		const final = await stream.finalMessage().catch((error: Error) => (request.log.error({ type: error.name }, 'chat reply failed'), null));
+		await written;
+		const body = output;
+		if (body !== '' || final !== null) write(body === '' ? '[]' : ']');
 		reply.raw.end(`event: done\ndata: ${JSON.stringify(final?.stop_reason ?? 'error')}\n\n`);
 
 		// A failed reply is free unless text already reached the caller; then the hold pays for it.
 		const usage = final?.usage;
 		const keenableUnits = final?.content.reduce((units, block) => units + (block.type !== 'mcp_tool_use' ? 0 : block.name === 'fetch_page_content' ? ((block.input as { urls?: unknown[] }).urls?.length ?? 1) : 1), 0) ?? 0;
-		const cost = usage === undefined ? (streamed ? HOLD_CREDITS : 0) : Math.min(HOLD_CREDITS, Math.ceil((usage.input_tokens * INPUT_CREDITS_PER_MTOK + usage.output_tokens * OUTPUT_CREDITS_PER_MTOK) / 1e6 + keenableUnits * KEENABLE_CREDITS_PER_UNIT));
-		const text = final?.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n\n') ?? '';
+		const cost = usage === undefined ? (body !== '' ? HOLD_CREDITS : 0) : Math.min(HOLD_CREDITS, Math.ceil((usage.input_tokens * INPUT_CREDITS_PER_MTOK + usage.output_tokens * OUTPUT_CREDITS_PER_MTOK) / 1e6 + keenableUnits * KEENABLE_CREDITS_PER_UNIT));
+		const text = final === null || body === '' ? '' : output;
 		const settle = [
 			{ sql: 'UPDATE credit_balances SET balance = balance + ? WHERE account_id = ?', params: [HOLD_CREDITS - cost, accountId] },
 			{ sql: "INSERT INTO credit_ledger (account_id, delta, kind, ref) VALUES (?, ?, 'chat', ?)", params: [accountId, -cost, randomUUID()] },

@@ -15,7 +15,7 @@ const EVENTS = [
 		{ type: 'content_block_stop', index },
 	]),
 	{ type: 'content_block_start', index: 3, content_block: { type: 'text', text: '' } },
-	{ type: 'content_block_delta', index: 3, delta: { type: 'text_delta', text: 'Hi' } },
+	{ type: 'content_block_delta', index: 3, delta: { type: 'text_delta', text: '[{"type": "info", "msg": "Hi"}]' } },
 	{ type: 'content_block_stop', index: 3 },
 	{ type: 'content_block_start', index: 4, content_block: { type: 'text', text: '' } },
 	{ type: 'content_block_delta', index: 4, delta: { type: 'text_delta', text: 'There.' } },
@@ -71,7 +71,8 @@ test('chat streams the reply after the stored history with Keenable, charges the
 	const { db, statements } = chatDb(1);
 	const app = buildApp(TEST_CONFIG, db, { write() {} });
 	const response = await app.inject({ method: 'POST', url: '/api/chat', headers: AUTH, payload: { message: 'Hello' } });
-	assert.equal(response.body, 'data: "Hi"\n\ndata: "\\n\\n"\n\ndata: "There."\n\nevent: done\ndata: "end_turn"\n\n');
+	// The first block is a JSON array, the second is not valid JSON and becomes an info object; together they stream as one array.
+	assert.equal(response.body, `data: ${JSON.stringify('[{"type":"info","msg":"Hi"}')}\n\ndata: ${JSON.stringify(',{"type":"info","msg":"There."}')}\n\ndata: "]"\n\nevent: done\ndata: "end_turn"\n\n`);
 	assert.equal(requests[0]?.authorization, 'Bearer anthropic-key');
 	assert.deepEqual(requests[0]?.body.messages, [...HISTORY, { role: 'user', content: 'Hello' }]);
 	assert.deepEqual(requests[0]?.body.mcp_servers, [{ type: 'url', url: 'https://api.keenable.ai/mcp', name: 'keenable', authorization_token: 'keenable-key' }]);
@@ -80,7 +81,37 @@ test('chat streams the reply after the stored history with Keenable, charges the
 	const [refund, ledger, turn] = await settled(statements);
 	assert.deepEqual(refund?.params, [17, '7']);
 	assert.deepEqual(ledger?.params.slice(0, 2), ['7', -3]);
-	assert.deepEqual(turn?.params, ['7', 'Hello', '7', 'Hi\n\nThere.']);
+	assert.deepEqual(turn?.params, ['7', 'Hello', '7', '[{"type":"info","msg":"Hi"},{"type":"info","msg":"There."}]']);
+});
+
+// The tool-use events and the closing events of EVENTS, with one text block carrying `text` in place of the two text blocks.
+const textReply = (text: string) => [
+	...EVENTS.slice(0, 10),
+	{ type: 'content_block_start', index: 3, content_block: { type: 'text', text: '' } },
+	{ type: 'content_block_delta', index: 3, delta: { type: 'text_delta', text } },
+	{ type: 'content_block_stop', index: 3 },
+	...EVENTS.slice(16),
+];
+const streamed = (events: unknown[]) => events.map((event) => `event: ${(event as { type: string }).type}\ndata: ${JSON.stringify(event)}\n\n`).join('');
+
+test('a successful reply with no objects streams an empty array and stores no turn', async (t) => {
+	t.after(() => mock.restoreAll());
+	claude(() => new Response(streamed(textReply('[]')), { headers: { 'content-type': 'text/event-stream' } }));
+	const { db, statements } = chatDb(1);
+	const app = buildApp(TEST_CONFIG, db, { write() {} });
+	const response = await app.inject({ method: 'POST', url: '/api/chat', headers: AUTH, payload: { message: 'Hello' } });
+	assert.equal(response.body, 'data: "[]"\n\nevent: done\ndata: "end_turn"\n\n');
+	await settled(statements);
+	assert.equal(statements.some(({ sql }) => sql.includes('INSERT INTO chat_messages')), false);
+});
+
+test('a parsed element that is not an object becomes an info object with its JSON text', async (t) => {
+	t.after(() => mock.restoreAll());
+	claude(() => new Response(streamed(textReply('[42, {"type": "info", "msg": "Hi"}]')), { headers: { 'content-type': 'text/event-stream' } }));
+	const { db } = chatDb(1);
+	const app = buildApp(TEST_CONFIG, db, { write() {} });
+	const response = await app.inject({ method: 'POST', url: '/api/chat', headers: AUTH, payload: { message: 'Hello' } });
+	assert.equal(response.body, `data: ${JSON.stringify('[{"type":"info","msg":"42"}')}\n\ndata: ${JSON.stringify(',{"type":"info","msg":"Hi"}')}\n\ndata: "]"\n\nevent: done\ndata: "end_turn"\n\n`);
 });
 
 test('a reply that fails before any text refunds the whole hold and stores nothing', async (t) => {
