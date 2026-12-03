@@ -17,6 +17,8 @@ interface Account {
 }
 
 // Fetched before React mounts, so the account renders without effects or Suspense.
+// Searching happens on the region page; the old search view sends its visitors there.
+if (location.hash === '#search') location.replace('/app/region');
 const ACCOUNT = await getJson<Account>('/api/account');
 
 function date(iso: string): string {
@@ -90,7 +92,7 @@ function App() {
 	const view = loadView(hash);
 	return (
 		<>
-			<nav><a href="#">Account</a> <a href="#search">Search</a> <a href="#reports">Reports</a></nav>
+			<nav><a href="#">Account</a> <a href="/app/region">Search</a> <a href="#reports">Reports</a></nav>
 			<SectionBoundary key={hash}>
 				<Suspense>
 					{view.name === 'search' ? <Search />
