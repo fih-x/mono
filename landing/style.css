@@ -1,12 +1,9 @@
-/* Tokens of the Figma design (iteration 3), shared with the app. */
+/* Tokens of the Figma design (iteration 5), shared with the app. */
 :root {
-	--background: #f3f3f3;
-	--border: #e2e2dc;
-	--foreground: #0a0a0a;
-	--primary-foreground: #fafaf7;
-	--muted: #e8eaec;
-	--muted-foreground: #6b6b66;
-	--hover: #d6dae0;
+	--white: #fff;
+	--white-2: #f7f7f7;
+	--black: #0a0a0a;
+	--muted: #88888c;
 	--sans: Inter, system-ui, sans-serif;
 	--mono: 'IBM Plex Mono', ui-monospace, monospace;
 }
@@ -20,55 +17,69 @@ body {
 	flex-direction: column;
 	min-height: 100vh;
 	margin: 0;
-	background: var(--background);
+	padding: 16px 32px;
+	background: var(--white);
 	font: 14px/20px var(--sans);
-	color: var(--foreground);
+	letter-spacing: -0.005em;
+	color: var(--black);
+}
+
+header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	height: 40px;
+}
+
+.logo {
+	font: 600 16px/24px var(--mono);
+	letter-spacing: -0.01em;
 }
 
 nav {
 	display: flex;
-	justify-content: flex-end;
 	gap: 8px;
-	padding: 16px 32px;
 }
 
 nav a {
-	padding: 4px 12px;
+	padding: 6px 16px;
 	border-radius: 8px;
 	font-weight: 500;
-	color: var(--muted-foreground);
+	color: var(--black);
 	text-decoration: none;
 }
 
 nav a:hover {
-	background: var(--hover);
-	color: var(--foreground);
+	background: var(--white-2);
 }
 
+/* The headline and prompt left, the globe right. */
 main {
 	display: flex;
 	flex: 1;
-	flex-direction: column;
-	justify-content: center;
+	justify-content: space-between;
 	align-items: center;
-	gap: 40px;
-	padding: 0 24px 72px;
+	gap: 64px;
+	padding-bottom: 40px;
 }
 
 hgroup {
-	text-align: center;
-	animation: rise 0.8s ease-out both;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.label {
+	font: 12px/16px var(--mono);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--muted);
 }
 
 h1 {
-	margin: 0 0 8px;
-	font: 600 64px/72px var(--mono);
-	letter-spacing: -1.28px;
-}
-
-hgroup p {
 	margin: 0;
-	color: var(--muted-foreground);
+	font: 500 96px/96px var(--sans);
+	letter-spacing: -0.05em;
 }
 
 /* One frame of 21 lines is visible; steps(48) moves the 48-frame stack by one frame per step, and each cycle restarts at frame 0. 21 lines of 35 columns fill the design's 320px globe. */
@@ -76,7 +87,7 @@ hgroup p {
 	height: 21em;
 	overflow: hidden;
 	font: 15.2px / 1 var(--mono);
-	color: var(--foreground);
+	color: var(--black);
 }
 
 .globe pre {
@@ -88,45 +99,36 @@ hgroup p {
 form {
 	display: flex;
 	flex-direction: column;
-	align-items: center;
-	gap: 12px;
-	width: 560px;
-	max-width: 100%;
-	animation: rise 0.8s 0.15s ease-out both;
+	gap: 32px;
+	max-width: 880px;
+	animation: rise 0.8s ease-out both;
 }
 
-label {
-	font: 600 15px/22px var(--sans);
-	letter-spacing: -0.075px;
-}
-
+/* Buttons 8px in from the composer's 16px radius, the text 16px. */
 .composer {
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
-	width: 100%;
-	padding: 12px;
-	border: 1px solid var(--muted);
+	gap: 8px;
+	width: 560px;
+	max-width: 100%;
+	padding: 8px;
 	border-radius: 16px;
-	background: var(--muted);
-}
-
-.composer:focus-within {
-	border-color: var(--muted-foreground);
+	background: var(--white-2);
 }
 
 textarea {
-	padding: 0;
+	padding: 8px;
 	border: 0;
 	background: none;
-	font: inherit;
+	font: 16px/24px var(--sans);
+	letter-spacing: -0.01em;
 	color: inherit;
 	resize: none;
 	field-sizing: content;
 }
 
 textarea::placeholder {
-	color: var(--muted-foreground);
+	color: var(--muted);
 }
 
 textarea:focus-visible {
@@ -141,45 +143,37 @@ textarea:focus-visible {
 
 .hint {
 	flex: 1;
-	font: 12px/16px var(--mono);
-	color: var(--muted-foreground);
 }
 
-.icon-button {
+.icon-button,
+button {
 	display: flex;
 	justify-content: center;
 	align-items: center;
 	width: 32px;
 	height: 32px;
+	border: 0;
 	border-radius: 8px;
-	color: var(--foreground);
+	color: var(--black);
 }
 
 .icon-button:hover {
-	background: var(--hover);
+	background: var(--white);
 }
 
 button {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	height: 28px;
-	padding: 0 12px;
-	border: 0;
-	border-radius: 8px;
-	background: var(--foreground);
-	font: 500 14px/20px var(--sans);
-	color: var(--primary-foreground);
+	background: var(--black);
+	color: var(--white);
 	cursor: pointer;
 }
 
 button:hover {
-	background: #333331;
+	opacity: 0.8;
 }
 
 a:focus-visible,
 button:focus-visible {
-	outline: 2px solid var(--foreground);
+	outline: 2px solid var(--black);
 	outline-offset: 2px;
 }
 
@@ -193,6 +187,18 @@ button:focus-visible {
 	from {
 		opacity: 0;
 		transform: translateY(0.75rem);
+	}
+}
+
+@media (max-width: 60rem) {
+	main {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+
+	h1 {
+		font-size: 64px;
+		line-height: 64px;
 	}
 }
 
