@@ -3,7 +3,7 @@ name: cd
 on:
   push:
     branches: [arbobendik/main]
-    paths: ['*/Dockerfile', 'database/src/**', 'database/migrations/**', 'api/src/**', 'back/src/**', 'front/src/**', 'landing/src/**', 'landing/style.css', 'package.json', 'package-lock.json']
+    paths: ['*/Dockerfile', 'database/src/**', 'database/migrations/**', 'api/src/**', 'back/src/**', 'front/src/**', 'landing/src/**', 'landing/style.css', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -16,7 +16,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      # The token reaches the shell as an environment variable, never interpolated into the script.
+      - env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}", ACTOR: "${{ github.actor }}" }
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
       - run: |
           for service in database api back; do
             image="ghcr.io/fih-x/mono-$service:${{ github.sha }}"
