@@ -52,6 +52,7 @@ h1 {
 	margin: 2rem auto 1rem;
 	font-size: clamp(2rem, 5vw, 3.25rem);
 	line-height: 1.15;
+	animation: rise 0.8s ease-out both;
 }
 
 .lead {
@@ -59,6 +60,7 @@ h1 {
 	margin: 0 auto 2rem;
 	font-size: 1.125rem;
 	color: var(--muted);
+	animation: rise 0.8s 0.15s ease-out both;
 }
 
 .primary {
@@ -86,6 +88,12 @@ li {
 	border: 1px solid var(--line);
 	border-radius: 0.75rem;
 	background: var(--surface);
+	transition: transform 0.2s, box-shadow 0.2s;
+}
+
+li:hover {
+	transform: translateY(-0.25rem);
+	box-shadow: 0 0.5rem 1.5rem rgb(20 33 61 / 0.08);
 }
 
 li strong {
@@ -105,4 +113,39 @@ li strong {
 
 .pricing {
 	color: var(--muted);
+}
+
+/* One frame of 21 lines is visible; steps(48) moves the 48-frame stack by one frame per step, and each cycle restarts at frame 0. */
+.globe {
+	height: 21em;
+	overflow: hidden;
+	font: clamp(0.5rem, 2.6vw, 0.875rem) / 1 ui-monospace, monospace;
+	color: var(--accent);
+	text-shadow: 0 0 0.5em rgb(10 79 214 / 0.5);
+}
+
+.globe pre {
+	margin: 0;
+	font: inherit;
+	animation: spin 30s steps(48) infinite;
+}
+
+@keyframes spin {
+	to {
+		transform: translateY(-100%);
+	}
+}
+
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(0.75rem);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after {
+		animation: none !important;
+		transition: none !important;
+	}
 }
