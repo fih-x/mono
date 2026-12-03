@@ -48,3 +48,11 @@ test('with a session, a code goes to the client and only its hash is stored, wit
 	const code = String(location.searchParams.get('code'));
 	assert.deepEqual(statements[1]?.params, [hashToken(code), '7', CALLBACK, QUERY.code_challenge, SESSION.created_at]);
 });
+
+test('the region page is a second exact redirect URI: its code goes back to it and is stored with it', async () => {
+	const REGION = `${CALLBACK.replace('/app/callback', '/app/region')}`;
+	const { location, statements } = await authorize({ ...QUERY, redirect_uri: REGION });
+	assert.equal(`${location.origin}${location.pathname}`, REGION);
+	assert.equal(statements[1]?.params[2], REGION);
+	for (const near of [`${REGION}/`, `${REGION}x`, REGION.toUpperCase(), `${REGION}?x=1`]) assert.equal((await authorize({ ...QUERY, redirect_uri: near })).response.statusCode, 400, near);
+});
