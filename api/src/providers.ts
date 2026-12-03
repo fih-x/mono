@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 export type ProviderName = 'google' | 'github';
-export type ProviderClient = { clientId: string; clientSecret: string; redirectUri: string };
-export type Profile = { subject: string; email: string };
+type ProviderClient = { clientId: string; clientSecret: string; redirectUri: string };
+type Profile = { subject: string; email: string };
 
 const PROVIDERS = {
 	google: {

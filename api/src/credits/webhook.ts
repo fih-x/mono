@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import type { Db } from '../db.ts';
 
-export type WebhookOptions = {
+type WebhookOptions = {
 	db: Db;
 	webhookSecret: string;
 	products: ReadonlyMap<string, number>;
