@@ -143,8 +143,8 @@ body.globe {
 	height: 100vh;
 	padding: 0;
 	overflow: hidden;
-	background: #020304;
-	color: #c9ced8;
+	background: #fff;
+	color: #333;
 }
 
 .globe canvas {
