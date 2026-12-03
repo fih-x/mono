@@ -44,7 +44,7 @@ function hits(camera: Camera, n: number): [number, number][] {
 
 test('looking straight down, the tile under the camera is there at about zoomFor\'s level, and nothing on the far side', () => {
 	for (const altitude of [0.001, 0.01, 0.1, 1]) for (const lat of [0, 52.5]) {
-		const tiles = visibleTiles({ lon: 13.4, lat, altitude, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1.5 });
+		const tiles = visibleTiles({ lon: 13.4, lat, altitude, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1.5 }, new Set());
 		const level = Number(covering(tiles, 13.4, lat)?.split('/')[0]);
 		assert.ok(Math.abs(level - zoomFor(altitude)) <= 1, `altitude ${altitude}, lat ${lat}: z${level} vs z${zoomFor(altitude)}`);
 		assert.equal(covering(tiles, -166.6, -lat), undefined);
@@ -55,17 +55,36 @@ test('tilted views up to the horizon have no gaps, with fine tiles near and coar
 	const tilted = [[0.001, 60, 30], [0.05, 60, 0], [0.5, 60, 200], [2, 45, 90], [0.01, 0, 0], [0.0001, 85, 30], [0.01, 85, 0], [0.5, 85, 120]] as const;
 	for (const [altitude, tilt, heading] of tilted) {
 		const camera = { lon: 13.4, lat: 52.5, altitude, tilt: (tilt * Math.PI) / 180, heading: (heading * Math.PI) / 180, fov: Math.PI / 4, aspect: 1.5 };
-		const [tiles, points] = [visibleTiles(camera), hits(camera, 65)];
+		const [tiles, points] = [visibleTiles(camera, new Set()), hits(camera, 65)];
 		const gaps = points.filter(([lon, lat]) => covering(tiles, lon, lat) === undefined);
 		assert.deepEqual(gaps, [], `${altitude}/${tilt}/${heading}: ${gaps.length} of ${points.length} rays hit no tile`);
 		assert.ok(tiles.size < 100, `${altitude}/${tilt}/${heading}: ${tiles.size} tiles`);
 	}
 	const slanted = { lon: 13.4, lat: 52.5, altitude: 0.05, tilt: Math.PI / 3, heading: 0, fov: Math.PI / 4, aspect: 1.5 };
 	assert.ok(hits(slanted, 65).length < 65 * 65, 'the horizon is in view');
-	const [near, far] = [52.5, 62].map((lat) => Number(covering(visibleTiles(slanted), 13.4, lat)?.split('/')[0]));
+	const [near, far] = [52.5, 62].map((lat) => Number(covering(visibleTiles(slanted, new Set()), 13.4, lat)?.split('/')[0]));
 	assert.ok(near! > far!, `near z${near}, far z${far}`);
 	const steep = { ...slanted, altitude: 0.01, tilt: (85 * Math.PI) / 180 };
 	for (const [lon, lat] of hits(steep, 3).slice(0, 1)) assert.ok(ndcOf(steep)(lon, lat)[2]! > 0, 'at the steepest tilt the controls allow, 85°, the bottom edge is clipped by the near plane');
+});
+
+test('turning the heading keeps the level of every tile that stays in view', () => {
+	const camera = (deg: number) => ({ lon: 9.19, lat: 45.46, altitude: 0.0003, tilt: Math.PI / 3, heading: (deg * Math.PI) / 180, fov: Math.PI / 4, aspect: 1.5 });
+	const level = (tiles: Set<string>, lon: number, lat: number) => Array.from({ length: MAX_ZOOM + 1 }, (_, z) => z).find((z) => tiles.has(tileKey(z, ...tileOf(lon, lat, z))));
+	const changes = (keep: boolean) => {
+		let [tiles, count] = [visibleTiles(camera(0), new Set()), 0];
+		for (let deg = 1; deg <= 90; deg++) {
+			const next = visibleTiles(camera(deg), keep ? tiles : new Set());
+			for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) {
+				const [a, b] = [level(tiles, 9.19 + i * 0.02, 45.46 + j * 0.015), level(next, 9.19 + i * 0.02, 45.46 + j * 0.015)];
+				if (a !== undefined && b !== undefined && a !== b) count++;
+			}
+			tiles = next;
+		}
+		return count;
+	};
+	// Without the previous frame the orbiting eye flips levels where a tile sits near the threshold.
+	assert.deepEqual([changes(true), changes(false) > 0], [0, true]);
 });
 
 // The normalised device coordinates of (lon, lat) on the surface for a camera.

@@ -23,6 +23,8 @@ export class HillshadeLayer implements Layer {
 	readonly pending = new Map<string, AbortController>();
 	readonly failed = new Map<string, number>();
 	readonly since = new Map<string, number>();
+	// Last frame's visible tiles, which keep their level of detail within a margin (visibleTiles).
+	visible = new Set<string>();
 	// Visible tiles drawn in full stay so while a neighbour loads, as in BaseMapLayer.
 	readonly shown = new Set<string>();
 	gpu!: Gpu;
@@ -48,7 +50,7 @@ export class HillshadeLayer implements Layer {
 	}
 
 	draw(pass: GPURenderPassEncoder, frame: Frame): void {
-		const visible = visibleTiles(frame.camera);
+		const visible = (this.visible = visibleTiles(frame.camera, this.visible));
 		const now = performance.now();
 		stream(new Set([...streamed(visible, this.pending)].filter((key) => (this.failed.get(key) ?? 0) <= Date.now())), this.cache, this.pending, (key, signal) => this.load(key, signal));
 		for (const key of visible) if (!this.since.has(key)) this.since.set(key, now);
