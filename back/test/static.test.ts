@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import { request, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createBack } from '../src/server.ts';
+import { createTileProxy } from '../src/tile-proxy.ts';
 
-const SERVER = createBack('Test Name', new URL('http://127.0.0.1:1'));
+const TILES = createTileProxy(1 << 20, 1000);
+
+const SERVER = createBack('Test Name', new URL('http://127.0.0.1:1'), TILES);
 before(() => new Promise<void>((done) => SERVER.listen(0, '127.0.0.1', done)));
 after(() => SERVER.close());
 
@@ -55,7 +58,7 @@ test('html pages carry the configured product name', async () => {
 });
 
 test('the product name is inserted literally and HTML-escaped', async () => {
-	const server = createBack('Ca$h$&<b>x</b>"', new URL('http://127.0.0.1:1'));
+	const server = createBack('Ca$h$&<b>x</b>"', new URL('http://127.0.0.1:1'), TILES);
 	await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
 	const body = await (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`)).text();
 	server.close();
@@ -63,10 +66,11 @@ test('the product name is inserted literally and HTML-escaped', async () => {
 	assert.ok(!body.includes('{{PRODUCT_NAME}}'));
 });
 
-test('only the globe document may fetch map tiles, and /globe leads there', async () => {
-	const tiles = (res: IncomingMessage) => String(res.headers['content-security-policy']).includes('https://tiles.openfreemap.org');
-	assert.equal(tiles(await send('/app/globe')), true);
-	for (const path of ['/app/', '/app/sign-in', '/app/globe.js', '/']) assert.equal(tiles(await send(path)), false, path);
+test('no page may fetch from another origin, the globe gets its tiles from back, and /globe leads there', async () => {
+	for (const path of ['/app/globe', '/app/', '/']) assert.match(String((await send(path)).headers['content-security-policy']), /connect-src 'self';/, path);
+	const tilejson = await send('/globe/tiles.json');
+	assert.deepEqual([tilejson.statusCode, tilejson.headers['content-type']], [200, 'application/json']);
+	assert.equal((await send('/globe/tiles/15/0/0.pbf')).statusCode, 400);
 	const redirect = await send('/globe');
 	assert.deepEqual([redirect.statusCode, redirect.headers.location], [302, '/app/globe']);
 });

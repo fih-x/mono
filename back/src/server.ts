@@ -1,7 +1,8 @@
 import { createServer, type Server } from 'node:http';
 import { extname, resolve } from 'node:path';
-import { proxy, trustedProxies } from './proxy.ts';
+import { clientAddress, proxy, trustedProxies } from './proxy.ts';
 import { serveStatic } from './static.ts';
+import { TILEJSON, type TileProxy } from './tile-proxy.ts';
 
 const LANDING_ROOT = resolve(import.meta.dirname, '../../landing/dist');
 const FRONT_ROOT = resolve(import.meta.dirname, '../../front/dist');
@@ -11,10 +12,8 @@ const SECURITY_HEADERS = {
 	'Referrer-Policy': 'strict-origin-when-cross-origin',
 	'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
 };
-// Only the globe document may fetch map tiles from OpenFreeMap; every other page keeps the strict policy.
-const GLOBE_CSP = SECURITY_HEADERS['Content-Security-Policy'].replace("connect-src 'self'", "connect-src 'self' https://tiles.openfreemap.org");
 
-export function createBack(productName: string, api: URL, trusted = trustedProxies('')): Server {
+export function createBack(productName: string, api: URL, tiles: TileProxy, trusted = trustedProxies('')): Server {
 	return createServer((req, res) => {
 		for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
 		const pathname = req.url!.split('?')[0]!;
@@ -26,12 +25,21 @@ export function createBack(productName: string, api: URL, trusted = trustedProxi
 			res.writeHead(405, { Allow: 'GET, HEAD' }).end();
 			return;
 		}
+		// Map tiles come through back (tile-proxy.ts), so every page keeps connect-src 'self'.
+		if (pathname === '/globe/tiles.json') {
+			res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' }).end(TILEJSON);
+			return;
+		}
+		if (pathname.startsWith('/globe/tiles/')) {
+			// The one approved catch (Bendik): when OpenFreeMap cannot be reached, only this tile fails, with 502; back stays up.
+			tiles(pathname, clientAddress(req, trusted) ?? '', res).catch(() => res.writeHead(502, { 'Cache-Control': 'no-store' }).end());
+			return;
+		}
 		if (pathname === '/globe') {
 			res.writeHead(302, { Location: '/app/globe' }).end();
 			return;
 		}
 		if (pathname.startsWith('/app/')) {
-			if (pathname === '/app/globe') res.setHeader('Content-Security-Policy', GLOBE_CSP);
 			const page = pathname.slice('/app'.length);
 			serveStatic(FRONT_ROOT, page === '/' ? '/index.html' : extname(page) === '' ? `${page}.html` : page, res, productName);
 			return;

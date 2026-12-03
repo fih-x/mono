@@ -4,6 +4,9 @@ import { createServer, request, type IncomingMessage, type OutgoingHttpHeaders, 
 import { connect, type AddressInfo } from 'node:net';
 import { trustedProxies } from '../src/proxy.ts';
 import { createBack } from '../src/server.ts';
+import { createTileProxy } from '../src/tile-proxy.ts';
+
+const TILES = createTileProxy(1 << 20, 1000);
 
 const SEEN: { req: IncomingMessage; body: string }[] = [];
 const API = createServer((req, res) => {
@@ -25,7 +28,7 @@ function send(server: Server, path: string, headers: OutgoingHttpHeaders, body: 
 
 let back: Server;
 before(async () => {
-	back = createBack('Test Name', new URL(`http://127.0.0.1:${await listen(API)}`));
+	back = createBack('Test Name', new URL(`http://127.0.0.1:${await listen(API)}`), TILES);
 	await listen(back);
 });
 after(() => {
@@ -48,7 +51,7 @@ test('requests and responses pass through; forwarded headers are set by back', a
 });
 
 test('behind a trusted proxy, api gets the address that proxy appended; anything else gets the peer', async () => {
-	const behind = createBack('Test Name', new URL(`http://127.0.0.1:${(API.address() as AddressInfo).port}`), trustedProxies('10.0.0.0/8, 127.0.0.1'));
+	const behind = createBack('Test Name', new URL(`http://127.0.0.1:${(API.address() as AddressInfo).port}`), TILES, trustedProxies('10.0.0.0/8, 127.0.0.1'));
 	await listen(behind);
 	SEEN.length = 0;
 	for (const forwarded of ['6.6.6.6, 203.0.113.7', 'not-an-address']) await send(behind, '/api/echo', { 'x-forwarded-for': forwarded }, Buffer.alloc(0));
@@ -67,7 +70,7 @@ test('bodies over 1 MiB get 413 and never reach api', async () => {
 });
 
 test('unreachable api gives 502', async () => {
-	const down = createBack('Test Name', new URL('http://127.0.0.1:1'));
+	const down = createBack('Test Name', new URL('http://127.0.0.1:1'), TILES);
 	await listen(down);
 	assert.equal((await send(down, '/api/echo', {}, Buffer.alloc(0))).statusCode, 502);
 	down.close();
