@@ -26,7 +26,7 @@ jobs:
       - id: pick
         name: Pick workspaces
         run: |
-          all="landing front api database back"
+          all="landing front api database globe back"
           if [ "${{ github.event_name }}" = push ]; then echo "workspaces=$all" >> "$GITHUB_OUTPUT"; exit 0; fi
           changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
           if echo "$changed" | grep -qE '^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.base\.json|\.github/)'; then echo "workspaces=$all" >> "$GITHUB_OUTPUT"; exit 0; fi
