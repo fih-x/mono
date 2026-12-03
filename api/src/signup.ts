@@ -22,16 +22,14 @@ export async function signupRoutes(app: FastifyInstance, options: { publicOrigin
 	await app.register(rateLimit, { global: false });
 	const client = (provider: ProviderName) => ({ ...options.providers[provider], redirectUri: `${options.publicOrigin}/api/auth/oauth/${provider}/callback`, userAgent: options.productName });
 
-	for (const intent of ['start', 'recover']) {
-		app.get<Route>(`/api/auth/oauth/:provider/${intent}`, { schema: { params: PARAMS }, config: { rateLimit: RATE_LIMIT } }, async (request, reply) => {
-			const { url, state, verifier } = startAuthorization(request.params.provider, client(request.params.provider));
-			return reply.setCookie(FLOW_COOKIE, `${request.params.provider}.${intent}.${state}.${verifier}`, { ...COOKIE_OPTIONS, maxAge: FLOW_SECONDS }).redirect(url);
-		});
-	}
+	app.get<Route>('/api/auth/oauth/:provider/start', { schema: { params: PARAMS }, config: { rateLimit: RATE_LIMIT } }, async (request, reply) => {
+		const { url, state, verifier } = startAuthorization(request.params.provider, client(request.params.provider));
+		return reply.setCookie(FLOW_COOKIE, `${request.params.provider}.${state}.${verifier}`, { ...COOKIE_OPTIONS, maxAge: FLOW_SECONDS }).redirect(url);
+	});
 
 	app.get<Route>('/api/auth/oauth/:provider/callback', { schema: { params: PARAMS, querystring: CALLBACK_QUERY }, config: { rateLimit: RATE_LIMIT } }, async (request, reply) => {
 		const { provider } = request.params;
-		const [flowProvider, , state, verifier] = String(request.cookies[FLOW_COOKIE]).split('.');
+		const [flowProvider, state, verifier] = String(request.cookies[FLOW_COOKIE]).split('.');
 		reply.clearCookie(FLOW_COOKIE, COOKIE_OPTIONS);
 		// The provider answers ?error=… without a code when the user declines or it fails.
 		if (request.query.code === undefined) return reply.redirect('/app/sign-in?error=provider_error');
@@ -40,7 +38,7 @@ export async function signupRoutes(app: FastifyInstance, options: { publicOrigin
 		if (profile === null) return reply.code(400).send({ error: 'unverified_email' });
 		const [identity] = await selectRows(options.db, 'SELECT account_id FROM identities WHERE provider = ? AND subject = ?', [provider, profile.subject]);
 		if (identity !== undefined) {
-			await startSession(options.db, reply, String(identity.account_id), 'full');
+			await startSession(options.db, reply, String(identity.account_id));
 			return reply.redirect('/app/');
 		}
 		const outcome = await options.db([
@@ -49,7 +47,7 @@ export async function signupRoutes(app: FastifyInstance, options: { publicOrigin
 		]);
 		if (!outcome.ok && outcome.code === 'ER_DUP_ENTRY') return reply.redirect('/app/sign-in?error=account_exists');
 		if (!outcome.ok) throw new Error(`signup rejected: ${outcome.code}`);
-		await startSession(options.db, reply, String(outcome.results[0]?.insertId), 'full');
+		await startSession(options.db, reply, String(outcome.results[0]?.insertId));
 		return reply.redirect('/app/');
 	});
 }
