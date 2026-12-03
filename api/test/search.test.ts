@@ -61,3 +61,16 @@ test('a Keenable or LLM refusal answers 502 search_unavailable and logs only its
 		assert.ok(!/UPSTREAM_SENTINEL|"stack"|"err"/.test(lines.join('')));
 	}
 });
+
+test('an account gets 100 searches a day on top of 10 a minute; the 101st calls neither Keenable nor the LLM', async (t) => {
+	t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-03T08:00:00Z') });
+	const { search, sent } = searchApp('1');
+	for (let minute = 0; minute < 10; minute++) {
+		for (let i = 0; i < 10; i++) assert.equal((await search({ query: 'q' })).statusCode, 200);
+		t.mock.timers.tick(61_000);
+	}
+	const calls = sent.length;
+	assert.deepEqual([(await search({ query: 'q' })).json(), sent.length], [{ error: 'daily_limit' }, calls]);
+	t.mock.timers.tick(24 * 60 * 60 * 1000);
+	assert.equal((await search({ query: 'q' })).statusCode, 200);
+});
