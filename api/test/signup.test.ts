@@ -44,8 +44,8 @@ test('signup creates account and identity, starts a session, and logs no secrets
 	const { start, callback, statements, log } = await signup(CREATED);
 	assert.match(String(start.headers['set-cookie']), /^__Host-mono_oauth=google\.[\w-]{43}\.[\w-]{43}; Max-Age=600; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
 	assert.equal(callback.headers.location, '/app/security');
-	assert.deepEqual(statements.map((statement) => statement.params), [['a@x.test'], ['google', 'g1'], [statements[2]?.params[0] ?? '', '7']]);
-	assert.match(String(callback.headers['set-cookie']), /__Host-mono_session=/);
+	assert.deepEqual(statements.map((statement) => statement.params), [['a@x.test'], ['google', 'g1'], [statements[2]?.params[0] ?? '', '7', 'enroll']]);
+	assert.match(String(callback.headers['set-cookie']), /__Host-mono_session=[\w-]{43}; Max-Age=600;/);
 	for (const secret of ['CODE_SENTINEL', 'a@x.test', 'provider-token', 'mono_oauth=']) assert.ok(!log.includes(secret), secret);
 });
 

@@ -9,7 +9,7 @@ import {
 } from '@simplewebauthn/server';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { selectRows, type Db } from './db.ts';
-import { readSession, sameOrigin, startSession } from './session.ts';
+import { COOKIE_OPTIONS, readSession, sameOrigin, SESSION_COOKIE, startSession } from './session.ts';
 
 const CHALLENGE_SECONDS = 5 * 60;
 const FRESH_MS = 10 * 60 * 1000;
@@ -21,10 +21,10 @@ const RESPONSE_BODY = {
 };
 const SIGN_IN_BODY = { ...RESPONSE_BODY, properties: { ...RESPONSE_BODY.properties, authorize: { type: 'string', minLength: 1, maxLength: 4096 } }, required: ['response', 'authorize'] };
 
-// A session created in the last 10 minutes: adding a passkey needs a recent real authentication.
-async function freshSession(db: Db, request: FastifyRequest) {
+// A session that may add a passkey: an enrollment session, or a full session from a sign-in in the last 10 minutes.
+async function enrollingSession(db: Db, request: FastifyRequest) {
 	const session = await readSession(db, request);
-	return session !== null && Date.now() - Date.parse(`${session.createdAt.replace(' ', 'T')}Z`) < FRESH_MS ? session : null;
+	return session !== null && (session.scope === 'enroll' || Date.now() - Date.parse(`${session.createdAt.replace(' ', 'T')}Z`) < FRESH_MS) ? session : null;
 }
 
 // Deletes the challenge the response signed, if it is live and was issued to `accountId`: true at most once.
@@ -47,7 +47,7 @@ export function passkeyRoutes(app: FastifyInstance, publicOrigin: string, db: Db
 		});
 
 		scope.post('/api/auth/passkeys/register/options', guard, async (request, reply) => {
-			const session = await freshSession(db, request);
+			const session = await enrollingSession(db, request);
 			if (session === null) return reply.code(403).send({ error: 'reauth_required' });
 			const [account] = await selectRows(db, 'SELECT email FROM accounts WHERE id = ?', [session.accountId]);
 			const existing = await selectRows(db, 'SELECT credential_id FROM passkeys WHERE account_id = ?', [session.accountId]);
@@ -66,7 +66,7 @@ export function passkeyRoutes(app: FastifyInstance, publicOrigin: string, db: Db
 		});
 
 		scope.post<{ Body: { response: RegistrationResponseJSON } }>('/api/auth/passkeys/register/verify', { ...guard, schema: { body: RESPONSE_BODY } }, async (request, reply) => {
-			const session = await freshSession(db, request);
+			const session = await enrollingSession(db, request);
 			if (session === null) return reply.code(403).send({ error: 'reauth_required' });
 			const { response } = request.body;
 			const challenge = await consumeChallenge(db, response.response.clientDataJSON, session.accountId);
@@ -74,6 +74,13 @@ export function passkeyRoutes(app: FastifyInstance, publicOrigin: string, db: Db
 			const { verified, registrationInfo } = await verifyRegistrationResponse({ response, expectedChallenge: challenge, expectedOrigin: publicOrigin, expectedRPID: rpID, requireUserVerification: true });
 			if (!verified || registrationInfo === undefined) return reply.code(400).send({ error: 'invalid_passkey' });
 			const { credential } = registrationInfo;
+			if (session.scope === 'enroll') {
+				// An enrollment session registers exactly one passkey: consuming it is the gate, so concurrent requests cannot both pass.
+				const consumed = await db([{ sql: "DELETE FROM sessions WHERE token_hash = ? AND scope = 'enroll'", params: [session.tokenHash] }]);
+				if (!consumed.ok) throw new Error(`enrollment consume rejected: ${consumed.code}`);
+				if (consumed.results[0]?.affectedRows !== 1) return reply.code(403).send({ error: 'reauth_required' });
+				reply.clearCookie(SESSION_COOKIE, COOKIE_OPTIONS);
+			}
 			const outcome = await db([{
 				sql: 'INSERT INTO passkeys (credential_id, account_id, public_key, counter, created_at) VALUES (?, ?, ?, ?, NOW())',
 				params: [credential.id, session.accountId, Buffer.from(credential.publicKey).toString('base64url'), credential.counter],
@@ -100,7 +107,7 @@ export function passkeyRoutes(app: FastifyInstance, publicOrigin: string, db: Db
 			if (!verified) return reply.code(400).send({ error: 'invalid_passkey' });
 			const outcome = await db([{ sql: 'UPDATE passkeys SET counter = ?, last_used_at = NOW() WHERE credential_id = ?', params: [authenticationInfo.newCounter, credential.id] }]);
 			if (!outcome.ok) throw new Error(`passkey update rejected: ${outcome.code}`);
-			await startSession(db, reply, String(passkey.account_id));
+			await startSession(db, reply, String(passkey.account_id), 'full');
 			return { redirect: `/api/oauth/authorize?${new URLSearchParams(authorize)}` };
 		});
 	});

@@ -39,7 +39,7 @@ export function oauthRoutes(app: FastifyInstance, publicOrigin: string, db: Db) 
 		const back = (params: Record<string, string>) => reply.redirect(`${redirectUri}?${new URLSearchParams({ ...params, ...(query.state === undefined ? {} : { state: query.state }) })}`);
 		if (query.response_type !== 'code' || query.code_challenge_method !== 'S256' || !/^[\w-]{43}$/.test(String(query.code_challenge)) || query.state === undefined) return back({ error: 'invalid_request' });
 		const session = await readSession(db, request);
-		if (session === null || prompt === 'login') return reply.redirect(`/app/sign-in?${new URLSearchParams(query)}`);
+		if (session === null || session.scope !== 'full' || prompt === 'login') return reply.redirect(`/app/sign-in?${new URLSearchParams(query)}`);
 		const code = randomBytes(32).toString('base64url');
 		const outcome = await db([{
 			sql: `INSERT INTO oauth_codes (code_hash, account_id, redirect_uri, code_challenge, auth_time, expires_at) VALUES (?, ?, ?, ?, ?, NOW() + INTERVAL ${CODE_SECONDS} SECOND)`,
