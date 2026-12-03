@@ -18,8 +18,8 @@ const NOTICES = new Map([
 	['error', 'The reply failed.'],
 ]);
 
-// Fetched before React mounts, so the page renders without effects or Suspense.
-const HISTORY = await getJson<Turn[]>('/api/chat');
+// Every visit starts a new conversation: the stored history is cleared before React mounts, so what Claude remembers matches the blank page.
+if (!(await api('DELETE', '/api/chat')).ok) throw new Error('Chat history could not be cleared');
 // Polled outside React so the balance moves live through each reply's hold and refund; components read it with useSyncExternalStore.
 const BALANCE = { value: (await getJson<{ balance: string }>('/api/credits/balance')).balance, listeners: new Set<() => void>() };
 setInterval(async () => {
@@ -53,7 +53,7 @@ function Reply({ text }: { text: string }) {
 
 function ChatPage() {
 	const balance = useSyncExternalStore(subscribe, () => BALANCE.value);
-	const [turns, setTurns] = useState(HISTORY);
+	const [turns, setTurns] = useState<Turn[]>([]);
 	const [draft, setDraft] = useState('');
 	const [pending, setPending] = useState(false);
 	const [notice, setNotice] = useState<string>();
