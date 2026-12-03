@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request, type IncomingMessage, type OutgoingHttpHeaders, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { connect, type AddressInfo } from 'node:net';
 import { createBack } from '../src/server.ts';
 
 const SEEN: { req: IncomingMessage; body: string }[] = [];
@@ -59,4 +59,16 @@ test('unreachable api gives 502', async () => {
 	await listen(down);
 	assert.equal((await send(down, '/api/echo', {}, Buffer.alloc(0))).statusCode, 502);
 	down.close();
+});
+
+test('a request without Host or from a reset client leaves back serving', async () => {
+	const { port } = back.address() as AddressInfo;
+	const socket = connect(port, '127.0.0.1');
+	socket.write('GET /api/x HTTP/1.0\r\n\r\n');
+	let reply = '';
+	for await (const chunk of socket) reply += chunk;
+	assert.match(reply, /^HTTP\/1\.1 302 /);
+	const reset = connect(port, '127.0.0.1', () => reset.end('GET /api/x HTTP/1.1\r\nHost: a\r\n\r\n', () => reset.resetAndDestroy()));
+	await new Promise((done) => reset.on('close', done));
+	assert.equal((await send(back, '/api/echo', {}, Buffer.alloc(0))).statusCode, 302);
 });

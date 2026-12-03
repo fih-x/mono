@@ -20,7 +20,8 @@ export function proxy(api: URL, req: IncomingMessage, res: ServerResponse): void
 		const body = Buffer.concat(chunks);
 		const headers: OutgoingHttpHeaders = { ...req.headers };
 		for (const name of Object.keys(headers)) if (name.startsWith('x-forwarded-') || REQUEST_DROPPED.includes(name)) delete headers[name];
-		Object.assign(headers, { 'content-length': String(body.length), 'x-forwarded-for': req.socket.remoteAddress, 'x-forwarded-host': req.headers.host });
+		const own = { 'content-length': String(body.length), 'x-forwarded-for': req.socket.remoteAddress, 'x-forwarded-host': req.headers.host };
+		for (const [name, value] of Object.entries(own)) if (value !== undefined) headers[name] = value;
 		const upstream = request(api, { method: req.method, path: req.url, headers }, (apiRes) => {
 			const responseHeaders = { ...apiRes.headers };
 			for (const name of HOP_BY_HOP) delete responseHeaders[name];
