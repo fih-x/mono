@@ -66,3 +66,23 @@ test('drawing a stand-in tile refreshes it in the LRU, so it is not evicted whil
 	layer.draw(pass, { camera: { lon: 10, lat: 45, altitude: 2, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 }, zoom: 3 } as never);
 	assert.deepEqual([...layer.cache.entries.keys()], ['9/0/0', '0/0/0']);
 });
+
+test('zooming in keeps loading the whole-world tile and the ancestors of the visible tiles', () => {
+	Object.assign(globalThis, { fetch: () => new Promise(() => {}) });
+	const layer = new BaseMapLayer();
+	const pass = { setPipeline: () => {}, setBindGroup: () => {} } as never;
+	const camera = { lon: 10, lat: 45, altitude: 2, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 };
+	layer.draw(pass, { camera, zoom: 2 } as never);
+	const parents = [...layer.pending.keys()].filter((key) => key.startsWith('2/'));
+	layer.draw(pass, { camera, zoom: 3 } as never);
+	assert.deepEqual([parents.length > 0, parents.filter((key) => !layer.pending.has(key)), layer.pending.has('0/0/0')], [true, [], true]);
+});
+
+test('the whole-world tile is fetched at high priority and every other tile at low priority', async () => {
+	const priorities = new Map<string, string>();
+	Object.assign(globalThis, { fetch: (url: string, init?: RequestInit) => (url.endsWith('/planet') ? Promise.resolve(Response.json({ tiles: ['{z}/{x}/{y}'] })) : (priorities.set(url, init!.priority!), new Promise(() => {}))) });
+	const layer = new BaseMapLayer();
+	stream(new Set(['0/0/0', '3/4/2']), layer.cache, layer.pending, (key, signal) => layer.load(key, signal));
+	await new Promise((done) => setTimeout(done, 5));
+	assert.deepEqual(Object.fromEntries(priorities), { '0/0/0': 'high', '3/4/2': 'low' });
+});

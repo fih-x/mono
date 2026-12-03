@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawable, lonLatOf, stream, TileCache, tileOf, zoomFor } from '../src/tiles.ts';
+import { drawable, lonLatOf, stream, streamed, TileCache, tileOf, zoomFor } from '../src/tiles.ts';
 
 test('tile coordinates match Web Mercator and invert', () => {
 	assert.deepEqual(tileOf(13.4, 52.5, 5), [17, 10]);
@@ -43,4 +43,9 @@ test('the old level of detail stays drawn until the new one covers the view, in 
 	// The nearest loaded ancestor may be several levels up; it hides the loaded neighbouring group it also covers.
 	assert.deepEqual([...drawable(children, loaded('1/0/0'))], ['1/0/0']);
 	assert.deepEqual([...drawable(new Set([...children, '3/0/2', '3/1/2', '3/0/3', '3/1/3']), loaded('1/0/0', '3/0/2', '3/1/2', '3/0/3', '3/1/3'))], ['1/0/0']);
+});
+
+test('streaming keeps the whole-world tile and the loading ancestors of visible tiles, and drops other loads', () => {
+	const pending = new Map(['1/0/0', '2/3/3', '4/4/4'].map((key) => [key, new AbortController()]));
+	assert.deepEqual([...streamed(new Set(['3/2/2', '3/3/2']), pending)].sort(), ['0/0/0', '1/0/0', '3/2/2', '3/3/2']);
 });
