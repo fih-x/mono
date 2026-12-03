@@ -190,3 +190,8 @@ input {
 nav a {
 	margin-right: 1rem;
 }
+
+.report {
+	white-space: pre-wrap;
+	font: inherit;
+}
