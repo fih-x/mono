@@ -1,4 +1,3 @@
-import { Checkbox } from '@base-ui/react/checkbox';
 import { Input } from '@base-ui/react/input';
 import { useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -9,18 +8,20 @@ import { historyMessages, noticeFor, sendChat } from './chat-stream.ts';
 import { mountGlobe } from './globe-view.ts';
 import { CandidateList, CandidateView } from './components/Candidates.tsx';
 import { Icon } from './components/Icon.tsx';
+import { Fuzzy, type FuzzyState } from './components/Fuzzy.tsx';
 import { ChatStatus, Facts, SearchReport, Stage, Thread } from './components/Primitives.tsx';
+import { quote, search } from './reports.ts';
 import type { Attachment, Candidate, Message, SearchData } from './search.ts';
 
-// What the search found: nothing until the search API (/api/search, /api/reports) is wired here. The stages say so instead of
-// showing example data; the chat already searches the web through Claude.
+// What the deep search found: nothing until /api/reports is wired here; the stages say so instead of showing example data.
+// The fuzzy search is live: Keenable web results and the data sources Claude ranked for the requirements.
 const DATA: SearchData = {
 	parsed: [],
 	candidates: [],
-	fuzzy: { intro: 'The initial search is not connected yet. Ask Claude in the chat below: it searches the web.', results: [], searched: { meta: '', sources: [], rest: [] }, sourcesIntro: '', sources: [] },
 	deep: { intro: 'The extended site research is not connected yet.', findings: [], checked: { meta: '', sources: [], rest: [] }, outro: '' },
 	reports: [],
 };
+const QUOTES = { latest: 0 };
 const STAGES = ['Your brief', 'Initial search', 'Extended site research', 'Site report'];
 const OVERLAY = document.querySelector('#overlay')!;
 const CREDITS = document.querySelector('#credits')!;
@@ -48,7 +49,10 @@ function RegionPage() {
 	const [region, setRegion] = useState(new URLSearchParams(location.search).get('region') ?? '');
 	const [messages, setMessages] = useState<Message[][]>([HISTORY, [], [], []]);
 	const [files, setFiles] = useState<Attachment[][]>([[], [], [], []]);
-	const [sources, setSources] = useState(DATA.fuzzy.sources.map((source) => source.id));
+	const [fuzzy, setFuzzy] = useState<FuzzyState>();
+	const [query, setQuery] = useState('');
+	const [sources, setSources] = useState<string[]>([]);
+	const [total, setTotal] = useState<number>();
 	const [selected, setSelected] = useState<Candidate>();
 	// Passages marked in candidate reports, for the chat to send along; each stays until removed.
 	const [context, setContext] = useState<{ candidate: string; text: string }[]>([]);
@@ -56,7 +60,6 @@ function RegionPage() {
 	const [pending, setPending] = useState<number>();
 	const [notice, setNotice] = useState<string>();
 	const current = selected === undefined ? stage : 3;
-	const total = DATA.fuzzy.sources.filter((source) => sources.includes(source.id)).reduce((sum, source) => sum + source.price, 0);
 	const told = messages[0]!.some((message) => message.role === 'user') || files[0]!.length > 0;
 	// Edits the chat of one stage; replies keep streaming into the stage they were asked in.
 	function update(at: number, edit: (list: Message[]) => Message[]) {
@@ -83,6 +86,26 @@ function RegionPage() {
 		setPending(undefined);
 		setCredit(await balance());
 	}
+	// This visit's requirements: the user's messages in stage 1 after the kept history, so earlier sessions stay out of the search.
+	const requirements = messages[0]!.slice(HISTORY.length).filter((message) => message.role === 'user').map((message) => message.text);
+	// The free fuzzy search (/api/search); the query shows in the stage and can be edited and run again.
+	async function runFuzzy(query: string) {
+		show(1);
+		setQuery(query);
+		setFuzzy('searching');
+		void pick([]);
+		const answer = await search(query);
+		setFuzzy(answer === undefined ? 'failed' : { query, results: answer.results, sources: answer.candidates });
+	}
+	// One report fetches all picked sources, so the selection is quoted as a whole (cost + 30 %, at least 50 credits); only the
+	// latest pick's quote is shown.
+	async function pick(urls: string[]) {
+		setSources(urls);
+		setTotal(undefined);
+		const ticket = ++QUOTES.latest;
+		const price = typeof fuzzy === 'object' && urls.length > 0 ? await quote(fuzzy.query, urls) : undefined;
+		if (ticket === QUOTES.latest) setTotal(price);
+	}
 	function thread(index: number) {
 		return <Thread messages={messages[index]!} files={files[index]!} onRemoveFile={(at) => setFiles(files.map((list, other) => other === index ? list.filter((_, file) => file !== at) : list))} />;
 	}
@@ -100,13 +123,13 @@ function RegionPage() {
 	}
 	const report = selected === undefined ? undefined : DATA.reports.find((other) => other.candidate === selected.id);
 	const summaries = [
-		`${region.split(',')[0]} · ${DATA.parsed.length} needs · ${files[0]!.length} files`,
-		`${DATA.candidates.length} sites · ${credits(total)}`,
+		`${region.split(',')[0]} · ${requirements.length} needs · ${files[0]!.length} files`,
+		`${typeof fuzzy === 'object' ? fuzzy.results.length : 0} results · ${sources.length} sources${total === undefined ? '' : ` · ${credits(total)} quoted`}`,
 		DATA.deep.findings.map((findings) => `${candidate(findings.candidate).index} ${findings.status}`).join(' · '),
 	];
 	const next = current < reached ? { hint: `Editing ${STAGES[current]!.toLowerCase()} re-runs the stages after it`, action: <button type="button" className="button primary" onClick={() => go(reached)}>Back to 0{reached + 1} · {STAGES[reached]!.toLowerCase()} <Icon name="arrow-right" /></button> } : [
-		{ hint: told ? `${DATA.parsed.length} needs · ${files[0]!.length} files` : 'region and brief', action: <button form="requirements" className="button primary">Start the initial search <Icon name="arrow-right" /></button> },
-		{ hint: `${credits(total)} selected · ${credits(Number(credit) - total)} left after`, action: <button type="button" className="button primary" onClick={() => show(2)}>Run extended site research <Icon name="arrow-right" /></button> },
+		{ hint: told ? `${requirements.length} needs · ${files[0]!.length} files` : 'region and brief', action: <button form="requirements" className="button primary">Start the initial search <Icon name="arrow-right" /></button> },
+		{ hint: total === undefined ? '' : `${credits(total)} quoted · ${credits(Number(credit) - total)} left after`, action: <button type="button" className="button primary" onClick={() => show(2)}>Run extended site research <Icon name="arrow-right" /></button> },
 		{ hint: '', action: DATA.candidates.length === 0 ? null : <button type="button" className="button primary" onClick={() => open(DATA.candidates[0]!.id)}>Open site {DATA.candidates[0]!.index} <Icon name="arrow-right" /></button> },
 		{ hint: '', action: report === undefined ? <button type="button" className="button outline" disabled>Download .md <Icon name="download" /></button> : <a className="button outline" download={`${selected!.name}.md`} href={`data:text/markdown;charset=utf-8,${encodeURIComponent(report.markdown)}`}>Download .md <Icon name="download" /></a> },
 	][current]!;
@@ -114,7 +137,7 @@ function RegionPage() {
 		<>
 			<div className="body">
 				<Stage number="01" title={STAGES[0]!} done={current > 0} summary={summaries[0]!} onOpen={() => go(0)}>
-					<form id="requirements" className="stack" onSubmit={(event) => { event.preventDefault(); show(1); }}>
+					<form id="requirements" className="stack" onSubmit={(event) => { event.preventDefault(); void runFuzzy([region, ...requirements].join('. ').slice(0, 500)); }}>
 						<label htmlFor="region" className="label muted">Region</label>
 						<Input id="region" className="input" value={region} onValueChange={setRegion} required />
 						<p>Where should the site be, and what does it need? Size, access, power, zoning, budget, timeline. Write it out or attach briefs as PDF.</p>
@@ -124,32 +147,12 @@ function RegionPage() {
 				</Stage>
 				{current < 1 ? null : (
 					<Stage number="02" title={STAGES[1]!} done={current > 1} summary={summaries[1]!} onOpen={() => go(1)}>
-						<p>{DATA.fuzzy.intro}</p>
-						<ol className="cards">
-							{DATA.fuzzy.results.map((result) => (
-								<li key={result.candidate} className="card">
-									<p className="head"><span className="index">{candidate(result.candidate).index}</span><span className="badge outline">{candidate(result.candidate).score} fit</span></p>
-									<p className="name">{candidate(result.candidate).name}</p>
-									<p className="muted">{result.description}</p>
-									<p className="label muted">{result.meta}</p>
-								</li>
-							))}
-						</ol>
-						<SearchReport title="What I searched" restTitle="Filtered out" searched={DATA.fuzzy.searched} />
-						{DATA.fuzzy.sources.length === 0 ? null : <p>{DATA.fuzzy.sourcesIntro}</p>}
-						{DATA.fuzzy.sources.length === 0 ? null : <fieldset className="card apis">
-							<legend className="label">Detailed data · paid from your credits</legend>
-							{DATA.fuzzy.sources.map((source) => (
-								<label key={source.id} className="api">
-									<Checkbox.Root className="checkbox" checked={sources.includes(source.id)} onCheckedChange={(checked) => setSources(checked ? [...sources, source.id] : sources.filter((id) => id !== source.id))}>
-										<Checkbox.Indicator className="indicator"><Icon name="check" /></Checkbox.Indicator>
-									</Checkbox.Root>
-									<span className="title">{source.name}</span>
-									<span className="muted">{source.description}</span>
-									<span className="mono">{source.price === 0 ? 'included' : credits(source.price)}</span>
-								</label>
-							))}
-						</fieldset>}
+						<form className="stack" onSubmit={(event) => { event.preventDefault(); void runFuzzy(query); }}>
+							<label htmlFor="query" className="label muted">Search query</label>
+							<Input id="query" className="input" value={query} onValueChange={setQuery} maxLength={500} required />
+							<button className="button outline sm" disabled={fuzzy === 'searching'}>Search again</button>
+						</form>
+						<Fuzzy found={fuzzy ?? 'searching'} picked={sources} total={total} onPick={(urls) => void pick(urls)} />
 						{thread(1)}
 					</Stage>
 				)}
