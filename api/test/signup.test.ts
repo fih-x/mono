@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+import { buildApp } from '../src/app.ts';
+import type { Db, Outcome, Statement } from '../src/db.ts';
+import { TEST_CONFIG } from './helpers.ts';
+
+const GOOGLE_USERINFO = 'https://openidconnect.googleapis.com/v1/userinfo';
+
+// Runs start, then the provider redirect back to the callback with the given state.
+async function signup(insert: Outcome, state?: string) {
+	const statements: Statement[] = [];
+	const lines: string[] = [];
+	const db: Db = async (batch) => (statements.push(...batch), statements.length > 2 ? { ok: true, results: [{}] } : insert);
+	mock.method(globalThis, 'fetch', async (url: string) => Response.json(url === GOOGLE_USERINFO ? { sub: 'g1', email: 'a@x.test', email_verified: true } : { access_token: 'provider-token' }));
+	const app = buildApp(TEST_CONFIG, db, { write: (line) => lines.push(line) });
+	const start = await app.inject({ url: '/api/auth/oauth/google/start' });
+	const flow = String(start.headers['set-cookie']).split(';')[0] ?? '';
+	const query = `code=CODE_SENTINEL&state=${state ?? new URL(String(start.headers.location)).searchParams.get('state')}`;
+	const callback = await app.inject({ url: `/api/auth/oauth/google/callback?${query}`, headers: { cookie: flow } });
+	return { start, callback, statements, log: lines.join('') };
+}
+
+const CREATED: Outcome = { ok: true, results: [{ affectedRows: 1, insertId: '7' }, { affectedRows: 1, insertId: '0' }] };
+
+test('callback with a state other than the flow cookie creates nothing', async () => {
+	const { callback, statements } = await signup(CREATED, 'x'.repeat(43));
+	assert.equal(callback.statusCode, 400);
+	assert.equal(statements.length, 0);
+});
+
+test('signup creates account and identity, starts a session, and logs no secrets', async () => {
+	const { start, callback, statements, log } = await signup(CREATED);
+	assert.match(String(start.headers['set-cookie']), /^__Host-mono_oauth=[\w-]{43}\.[\w-]{43}; Max-Age=600; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
+	assert.equal(callback.headers.location, '/app/security');
+	assert.deepEqual(statements.map((statement) => statement.params), [['a@x.test'], ['google', 'g1'], [statements[2]?.params[0] ?? '', '7']]);
+	assert.match(String(callback.headers['set-cookie']), /__Host-mono_session=/);
+	for (const secret of ['CODE_SENTINEL', 'a@x.test', 'provider-token', 'mono_oauth=']) assert.ok(!log.includes(secret), secret);
+});
+
+test('an existing identity or email is sent to sign-in without a session', async () => {
+	const { callback, statements } = await signup({ ok: false, code: 'ER_DUP_ENTRY', statement: 1 });
+	assert.equal(callback.headers.location, '/app/sign-in?error=account_exists');
+	assert.equal(statements.length, 2);
+	assert.doesNotMatch(String(callback.headers['set-cookie']), /__Host-mono_session=[^;]/);
+});

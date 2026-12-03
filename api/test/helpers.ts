@@ -7,6 +7,7 @@ export const TEST_CONFIG: Config & CreditsConfig = {
 	publicOrigin: 'https://mono.test',
 	databaseUrl: 'http://database.test',
 	databaseToken: 'database-token',
+	providers: { google: { clientId: 'google-id', clientSecret: 'google-secret' }, github: { clientId: 'github-id', clientSecret: 'github-secret' } },
 	webhookSecret: 'webhook-secret',
 	products: new Map(),
 	apiBase: 'https://creem.test',

@@ -5,6 +5,7 @@ import type { CreditsConfig } from './credits/config.ts';
 import { credits } from './credits/index.ts';
 import type { Db } from './db.ts';
 import { sessionRoutes } from './session.ts';
+import { signupRoutes } from './signup.ts';
 
 const BODY_LIMIT = 16 * 1024;
 
@@ -24,6 +25,7 @@ export function buildApp(config: Config & CreditsConfig, db: Db, logStream: { wr
 	app.register(cookie);
 	app.get('/api/health', async () => ({ ok: true }));
 	sessionRoutes(app, config.publicOrigin, db);
+	app.register(signupRoutes, { publicOrigin: config.publicOrigin, db, providers: config.providers });
 	app.register(credits, { prefix: '/api/credits', db, publicOrigin: config.publicOrigin, webhookSecret: config.webhookSecret, products: config.products, apiBase: config.apiBase, apiKey: config.apiKey });
 	return app;
 }
