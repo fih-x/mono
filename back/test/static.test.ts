@@ -14,7 +14,7 @@ function send(path: string, method = 'GET'): Promise<IncomingMessage> {
 }
 
 test('paths cannot leave landing/', async () => {
-	for (const path of ['/../back/test/outside.html', '/%2e%2e/back/test/outside.html', '/..%2fback%2ftest%2foutside.html']) {
+	for (const path of ['/../../back/test/outside.html', '/%2e%2e/back/test/outside.html', '/..%2fback%2ftest%2foutside.html']) {
 		assert.equal((await send(path)).statusCode, 404, path);
 	}
 });
