@@ -20,3 +20,9 @@ export function createDb(url: string, token: string): Db {
 		return { ok: true, results: body.results };
 	};
 }
+
+export async function selectRows(db: Db, sql: string, params: Param[]): Promise<Row[]> {
+	const outcome = await db([{ sql, params }]);
+	if (!outcome.ok) throw new Error(`select rejected: ${outcome.code}`);
+	return outcome.results[0]?.rows ?? [];
+}
