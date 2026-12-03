@@ -18,7 +18,7 @@ Every secret is a file in `KEYS_DIR` (`./.keys` in `.env.example`, gitignored); 
 | File | Where it comes from |
 |---|---|
 | `mysql-root-password.txt`, `mysql-migrate-password.txt`, `mysql-app-password.txt`, `database-token.txt` | Generated locally by the command above. |
-| `google-client-id.txt`, `google-client-secret.txt` | Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application), with the authorized redirect URI `http://localhost:8020/api/auth/oauth/google/callback`. |
+| `google-client-id.txt`, `google-client-secret.txt` | Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application), with the authorized redirect URI `http://localhost:<PORT>/api/auth/oauth/google/callback` (`PORT` from `.env`). |
 | `creem-test-api-key.txt`, `creem-test-webhook-secret.txt` | Creem dashboard in test mode: the API key, and the signing secret of a webhook pointing at `/api/credits/webhook`. |
 | `keenable-api-key.txt` | Keenable dashboard → API keys. |
 | `anthropic-api-key.txt` | console.anthropic.com → API keys (`ANTHROPIC_MODEL` in `.env` names the model). |
@@ -37,5 +37,5 @@ prefix; each checkout on one machine needs its own).
 
 ## Stop and reset
 
-- Ctrl-C stops the node services; MySQL keeps running for the next start (`docker compose stop mysql` stops it).
-- `docker compose down -v` removes MySQL and its data: the next `pnpm run dev` starts from an empty database.
+- Ctrl-C stops the node services; MySQL keeps running for the next start (`docker compose -f compose.dev.yml stop` stops it).
+- `docker compose -f compose.dev.yml down -v` removes MySQL and its data: the next `pnpm run dev` starts from an empty database.

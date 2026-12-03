@@ -1,7 +1,24 @@
-# For `pnpm run dev`: publish MySQL on the host so the watch-mode services can reach it. A container only on the internal
-# network cannot publish ports, so here MySQL also joins the default network.
+# MySQL alone for `pnpm run dev`, published on 127.0.0.1:MYSQL_PORT. A file of its own, so dev needs only KEYS_DIR and
+# MYSQL_PORT from .env; it keeps its data in the same `mysql` volume as docker-compose.yml.
 services:
   mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql-root-password
+    secrets:
+      - mysql-root-password
+    volumes:
+      - mysql:/var/lib/mysql
     ports:
       - 127.0.0.1:${MYSQL_PORT:?set MYSQL_PORT in .env}:3306
-    networks: [internal, default]
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h127.0.0.1', '--silent']
+      interval: 2s
+      retries: 60
+
+secrets:
+  mysql-root-password:
+    file: ${KEYS_DIR:?set KEYS_DIR in .env}/mysql-root-password.txt
+
+volumes:
+  mysql:
