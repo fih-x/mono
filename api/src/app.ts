@@ -2,7 +2,6 @@ import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import { accountRoutes } from './account.ts';
 import type { Config } from './config.ts';
-import type { CreditsConfig } from './credits/config.ts';
 import { credits } from './credits/index.ts';
 import type { Db } from './db.ts';
 import { oauthRoutes } from './oauth.ts';
@@ -12,7 +11,7 @@ import { signupRoutes } from './signup.ts';
 
 const BODY_LIMIT = 16 * 1024;
 
-export function buildApp(config: Config & CreditsConfig, db: Db, logStream: { write(line: string): void }) {
+export function buildApp(config: Config, db: Db, logStream: { write(line: string): void }) {
 	const app = Fastify({
 		bodyLimit: BODY_LIMIT,
 		trustProxy: '127.0.0.1',

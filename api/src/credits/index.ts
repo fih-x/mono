@@ -1,10 +1,10 @@
 import type { FastifyPluginAsync } from 'fastify';
+import type { Config } from '../config.ts';
 import { requireAccount } from '../bearer.ts';
 import { selectRows, type Db } from '../db.ts';
-import type { CreditsConfig } from './config.ts';
 import { webhook } from './webhook.ts';
 
-export type CreditsOptions = CreditsConfig & { db: Db; publicOrigin: string };
+type CreditsOptions = Pick<Config, 'publicOrigin' | 'webhookSecret' | 'products' | 'apiBase' | 'apiKey'> & { db: Db };
 
 const CHECKOUT_BODY = { type: 'object', required: ['product_id'], properties: { product_id: { type: 'string' } } } as const;
 

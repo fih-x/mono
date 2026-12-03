@@ -7,6 +7,10 @@ export type Config = {
 	databaseUrl: string;
 	databaseToken: string;
 	providers: Record<ProviderName, { clientId: string; clientSecret: string }>;
+	webhookSecret: string;
+	products: ReadonlyMap<string, number>;
+	apiBase: string;
+	apiKey: string;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -19,10 +23,14 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
 			google: { clientId: secret(env, 'GOOGLE_CLIENT_ID_FILE'), clientSecret: secret(env, 'GOOGLE_CLIENT_SECRET_FILE') },
 			github: { clientId: secret(env, 'GITHUB_CLIENT_ID_FILE'), clientSecret: secret(env, 'GITHUB_CLIENT_SECRET_FILE') },
 		},
+		webhookSecret: secret(env, 'CREEM_WEBHOOK_SECRET_FILE'),
+		products: new Map(Object.entries(JSON.parse(required(env, 'CREEM_PRODUCTS')) as Record<string, number>)),
+		apiBase: required(env, 'CREEM_API_BASE'),
+		apiKey: secret(env, 'CREEM_API_KEY_FILE'),
 	};
 }
 
-export function required(env: NodeJS.ProcessEnv, name: string): string {
+function required(env: NodeJS.ProcessEnv, name: string): string {
 	const value = env[name];
 	if (!value) throw new Error(`${name} is required`);
 	return value;

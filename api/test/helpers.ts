@@ -1,8 +1,7 @@
 import type { Config } from '../src/config.ts';
-import type { CreditsConfig } from '../src/credits/config.ts';
 import type { Db, Row, Statement } from '../src/db.ts';
 
-export const TEST_CONFIG: Config & CreditsConfig = {
+export const TEST_CONFIG: Config = {
 	port: 0,
 	publicOrigin: 'https://mono.test',
 	databaseUrl: 'http://database.test',
