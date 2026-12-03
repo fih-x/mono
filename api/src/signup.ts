@@ -41,7 +41,7 @@ export async function signupRoutes(app: FastifyInstance, options: { publicOrigin
 		]);
 		if (!outcome.ok && outcome.code === 'ER_DUP_ENTRY') return reply.redirect('/app/sign-in?error=account_exists');
 		if (!outcome.ok) throw new Error(`signup rejected: ${outcome.code}`);
-		await startSession(options.db, reply, String(outcome.results[0]?.insertId));
+		await startSession(options.db, reply, String(outcome.results[0]?.insertId), 'enroll');
 		return reply.redirect('/app/security');
 	});
 }
