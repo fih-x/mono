@@ -13,7 +13,7 @@ type CheckoutCompleted = {
 	object: {
 		order: { id: string; product: string; status: string };
 		units: number;
-		metadata: { account_id: string };
+		metadata?: { account_id?: string } | null;
 	};
 };
 
@@ -28,15 +28,17 @@ export const webhook: FastifyPluginAsync<WebhookOptions> = async (app, { db, web
 		if (event.eventType !== 'checkout.completed') return reply.code(200).send();
 		const { order, units, metadata } = event.object;
 		const creditsPerUnit = products.get(order.product);
-		// Only whole positive units credit; anything else is acknowledged so Creem stops retrying.
-		if (order.status !== 'paid' || creditsPerUnit === undefined || !Number.isSafeInteger(units) || units <= 0) {
+		// Only whole positive units credit, for an order our checkout opened (it carries our account id in metadata; a payment
+		// link or a dashboard order does not); anything else is acknowledged so Creem stops retrying.
+		const accountId = metadata?.account_id;
+		if (order.status !== 'paid' || creditsPerUnit === undefined || !Number.isSafeInteger(units) || units <= 0 || typeof accountId !== 'string') {
 			request.log.warn({ order: order.id, product: order.product, status: order.status }, 'checkout not credited');
 			return reply.code(200).send();
 		}
 		const credits = creditsPerUnit * units;
 		const result = await db([
-			{ sql: "INSERT INTO credit_ledger (account_id, delta, kind, ref) VALUES (?, ?, 'purchase', ?)", params: [metadata.account_id, credits, order.id] },
-			{ sql: 'INSERT INTO credit_balances (account_id, balance) VALUES (?, ?) ON DUPLICATE KEY UPDATE balance = balance + ?', params: [metadata.account_id, credits, credits] },
+			{ sql: "INSERT INTO credit_ledger (account_id, delta, kind, ref) VALUES (?, ?, 'purchase', ?)", params: [accountId, credits, order.id] },
+			{ sql: 'INSERT INTO credit_balances (account_id, balance) VALUES (?, ?) ON DUPLICATE KEY UPDATE balance = balance + ?', params: [accountId, credits, credits] },
 		]);
 		if (!result.ok && !(result.code === 'ER_DUP_ENTRY' && result.statement === 0)) throw new Error(`crediting failed: ${result.code}`);
 		return reply.code(200).send();

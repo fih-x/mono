@@ -71,3 +71,11 @@ test('only whole positive units credit; missing, zero, negative or fractional un
 	}
 	assert.equal(balances.size, 0);
 });
+
+test('an order without our account id (a payment link or a dashboard order) is acknowledged and not credited', async () => {
+	const { post, balances } = await setup();
+	for (const [id, metadata] of [['ord_none', undefined], ['ord_null', null], ['ord_other', { custom_data: 'x' }], ['ord_number', { account_id: 7 }]] as const) {
+		assert.equal(await post(withEvent((event) => { event.object.metadata = metadata; event.object.order.id = id; })), 200, id);
+	}
+	assert.equal(balances.size, 0);
+});
