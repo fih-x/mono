@@ -11,7 +11,7 @@ const TOKEN_SECONDS = 60 * 60;
 const PARAM = { type: 'string', maxLength: 512 };
 const AUTHORIZE_QUERY = {
 	type: 'object',
-	properties: { response_type: PARAM, client_id: PARAM, redirect_uri: PARAM, code_challenge: PARAM, code_challenge_method: PARAM, state: PARAM, prompt: PARAM },
+	properties: { response_type: PARAM, client_id: PARAM, redirect_uri: PARAM, code_challenge: PARAM, code_challenge_method: PARAM, state: { ...PARAM, minLength: 1 }, prompt: PARAM },
 };
 
 const TOKEN_BODY = {
@@ -32,6 +32,7 @@ export function oauthRoutes(app: FastifyInstance, publicOrigin: string, db: Db) 
 	const redirectUri = `${publicOrigin}/app/callback`;
 
 	app.get<{ Querystring: AuthorizeQuery }>('/api/oauth/authorize', { schema: { querystring: AUTHORIZE_QUERY } }, async (request, reply) => {
+		reply.header('cache-control', 'no-store');
 		const { prompt, ...query } = request.query;
 		// Never redirect to an unregistered client or URI.
 		if (query.client_id !== CLIENT_ID || query.redirect_uri !== redirectUri) return reply.code(400).send({ error: 'invalid_client' });

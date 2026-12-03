@@ -27,6 +27,8 @@ test('a request without an S256 challenge goes back to the client as invalid_req
 	assert.equal(location.href, `${CALLBACK}?error=invalid_request&state=s1`);
 	const { state: _state, ...stateless } = QUERY;
 	assert.equal((await authorize(stateless)).location.href, `${CALLBACK}?error=invalid_request`);
+	const { response } = await authorize({ ...QUERY, state: '' });
+	assert.deepEqual([response.statusCode, response.headers.location], [400, undefined]);
 });
 
 test('without a session, or with prompt=login, the user is sent to sign-in with the request', async () => {
@@ -39,7 +41,8 @@ test('without a session, or with prompt=login, the user is sent to sign-in with 
 });
 
 test('with a session, a code goes to the client and only its hash is stored, with the session auth time', async () => {
-	const { location, statements } = await authorize(QUERY);
+	const { response, location, statements } = await authorize(QUERY);
+	assert.equal(response.headers['cache-control'], 'no-store');
 	assert.equal(`${location.origin}${location.pathname}`, CALLBACK);
 	assert.equal(location.searchParams.get('state'), 's1');
 	const code = String(location.searchParams.get('code'));
