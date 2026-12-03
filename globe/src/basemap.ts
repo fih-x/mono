@@ -1,7 +1,8 @@
+import { buildingMeshes } from './buildings.ts';
 import { tileSegments, visibleTiles, type Vec3 } from './geometry.ts';
 import { decodeTile } from './mvt.ts';
 import { COPY_DST, DEPTH_FORMAT, FRAME_WGSL, UNIFORM, VERTEX, type Frame, type Gpu, type Layer } from './renderer.ts';
-import { STYLES, styleOf } from './style.ts';
+import { BUILDING_STYLE, STYLES, styleOf } from './style.ts';
 import { drawable, stream, streamed, TileCache } from './tiles.ts';
 
 // OpenStreetMap vector tiles (OpenMapTiles schema) from OpenFreeMap, through back's tile proxy, which names the tile URLs.
@@ -29,13 +30,16 @@ struct Line { @builtin(position) position: vec4f, @location(0) color: vec4f, @lo
 }
 @fragment fn lineFragment(in: Line) -> @location(0) vec4f {
 	return vec4f(in.color.rgb, in.color.a * tile.w * clamp(in.half - abs(in.edge), 0.0, 1.0));
-}`;
+}
+// Building faces: white, so the lines behind them fail the depth test (hidden-line drawing); they fade with their tile.
+@vertex fn faceVertex(@location(0) p: vec3f) -> @builtin(position) vec4f { return frame.viewProj * vec4f(tile.xyz + p, 1.0); }
+@fragment fn faceFragment() -> @location(0) vec4f { return vec4f(1.0, 1.0, 1.0, tile.w); }`;
 
-type GpuTile = { center: Vec3; segments: GPUBuffer; count: number; offset: GPUBuffer; group: GPUBindGroup; ready: number };
+type GpuTile = { center: Vec3; segments: GPUBuffer; count: number; offset: GPUBuffer; group: GPUBindGroup; ready: number; faces: GPUBuffer; faceCount: number; faceGroup: GPUBindGroup };
 
 export class BaseMapLayer implements Layer {
 	readonly template: Promise<string> = fetch(TILEJSON).then(async (response) => (await response.json()).tiles[0]);
-	readonly cache = new TileCache<GpuTile>(256, (tile) => (tile.segments.destroy(), tile.offset.destroy()));
+	readonly cache = new TileCache<GpuTile>(256, (tile) => (tile.segments.destroy(), tile.offset.destroy(), tile.faces.destroy()));
 	readonly pending = new Map<string, AbortController>();
 	readonly failed = new Map<string, number>();
 	// When each visible tile came into view: a cached tile fades in from then rather than appearing at once.
@@ -43,6 +47,8 @@ export class BaseMapLayer implements Layer {
 	gpu!: Gpu;
 	pipeline!: GPURenderPipeline;
 	group!: GPUBindGroup;
+	facePipeline!: GPURenderPipeline;
+	faceGroup!: GPUBindGroup;
 
 	attach(gpu: Gpu): void {
 		const module = gpu.device.createShaderModule({ code: LINES_WGSL });
@@ -50,31 +56,47 @@ export class BaseMapLayer implements Layer {
 		const blend = { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } as const;
 		this.pipeline = gpu.device.createRenderPipeline({
 			layout: 'auto',
-			vertex: { module, buffers: [{ arrayStride: 28, stepMode: 'instance', attributes }] },
-			fragment: { module, targets: [{ format: gpu.format, blend }] },
+			vertex: { module, entryPoint: 'lineVertex', buffers: [{ arrayStride: 28, stepMode: 'instance', attributes }] },
+			fragment: { module, entryPoint: 'lineFragment', targets: [{ format: gpu.format, blend }] },
 			depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'less' },
 		});
 		const styles = gpu.device.createBuffer({ size: 256, usage: UNIFORM | COPY_DST });
 		gpu.device.queue.writeBuffer(styles, 0, new Float32Array(STYLES.flatMap(([r, g, b, a, width]) => [r!, g!, b!, a!, width!, 0, 0, 0])));
 		this.group = gpu.device.createBindGroup({ layout: this.pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: gpu.frame } }, { binding: 1, resource: { buffer: styles } }] });
+		// Faces sit a little behind their own edges (depth bias), so the edges on them stay visible.
+		this.facePipeline = gpu.device.createRenderPipeline({
+			layout: 'auto',
+			vertex: { module, entryPoint: 'faceVertex', buffers: [{ arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] }] },
+			fragment: { module, entryPoint: 'faceFragment', targets: [{ format: gpu.format, blend }] },
+			depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'less', depthBias: 8, depthBiasSlopeScale: 2 },
+		});
+		this.faceGroup = gpu.device.createBindGroup({ layout: this.facePipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: gpu.frame } }] });
 		this.gpu = gpu;
 	}
 
 	draw(pass: GPURenderPassEncoder, frame: Frame): void {
 		const visible = visibleTiles(frame.camera);
 		stream(this.retryable(streamed(visible, this.pending)), this.cache, this.pending, (key, signal) => this.load(key, signal));
-		pass.setPipeline(this.pipeline);
-		pass.setBindGroup(0, this.group);
 		const now = performance.now();
 		for (const key of visible) if (!this.since.has(key)) this.since.set(key, now);
 		for (const key of this.since.keys()) if (!visible.has(key)) this.since.delete(key);
 		const readyAt = (key: string) => { const tile = this.cache.entries.get(key); return tile && Math.max(tile.ready, this.since.get(key) ?? 0); };
 		// Drawing refreshes each drawn tile in the LRU, so tiles standing in for missing ones are not evicted meanwhile.
-		for (const [key, opacity] of drawable(visible, readyAt, now)) {
-			const tile = this.cache.get(key)!;
-			if (tile.count === 0) continue;
+		const tiles = [...drawable(visible, readyAt, now)].map(([key, opacity]) => [this.cache.get(key)!, opacity] as const).filter(([tile]) => tile.count > 0);
+		// All faces first: lines write no depth, so a face drawn after a line in front of it would paint over that line.
+		pass.setPipeline(this.facePipeline);
+		pass.setBindGroup(0, this.faceGroup);
+		for (const [tile, opacity] of tiles) {
 			// The tile centre minus the camera, taken in float64, so only small offsets reach float32; then the tile's opacity.
 			this.gpu.device.queue.writeBuffer(tile.offset, 0, new Float32Array([0, 1, 2, 3].map((k) => (k < 3 ? tile.center[k]! - frame.eye[k]! : opacity))));
+			if (tile.faceCount === 0) continue;
+			pass.setBindGroup(1, tile.faceGroup);
+			pass.setVertexBuffer(0, tile.faces);
+			pass.draw(tile.faceCount);
+		}
+		pass.setPipeline(this.pipeline);
+		pass.setBindGroup(0, this.group);
+		for (const [tile] of tiles) {
 			pass.setBindGroup(1, tile.group);
 			pass.setVertexBuffer(0, tile.segments);
 			pass.draw(6, tile.count);
@@ -95,7 +117,10 @@ export class BaseMapLayer implements Layer {
 			.then((template) => fetch(template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y)), { signal, priority: z === 0 ? 'high' : 'low' }))
 			.then(async (response) => {
 				if (!response.ok) throw new Error(`tile ${key}: ${response.status}`);
-				const { center, segments } = tileSegments(z, x, y, decodeTile(new Uint8Array(await response.arrayBuffer())), styleOf);
+				const layers = decodeTile(new Uint8Array(await response.arrayBuffer()));
+				const { center, segments: lines } = tileSegments(z, x, y, layers, styleOf);
+				const { faces, edges } = buildingMeshes(z, x, y, layers.get('building') ?? { extent: 1, features: [] }, center, BUILDING_STYLE);
+				const segments = new Float32Array([...lines, ...edges]);
 				// The tile left the view while loading: a newer load may own its key now, so this one leaves no trace.
 				if (signal.aborted) return;
 				const device = this.gpu.device;
@@ -103,7 +128,10 @@ export class BaseMapLayer implements Layer {
 				device.queue.writeBuffer(buffer, 0, segments);
 				const offset = device.createBuffer({ size: 16, usage: UNIFORM | COPY_DST });
 				const group = device.createBindGroup({ layout: this.pipeline.getBindGroupLayout(1), entries: [{ binding: 0, resource: { buffer: offset } }] });
-				this.cache.set(key, { center, segments: buffer, count: segments.length / 7, offset, group, ready: performance.now() });
+				const faceBuffer = device.createBuffer({ size: Math.max(12, faces.byteLength), usage: VERTEX | COPY_DST });
+				device.queue.writeBuffer(faceBuffer, 0, faces);
+				const faceGroup = device.createBindGroup({ layout: this.facePipeline.getBindGroupLayout(1), entries: [{ binding: 0, resource: { buffer: offset } }] });
+				this.cache.set(key, { center, segments: buffer, count: segments.length / 7, offset, group, ready: performance.now(), faces: faceBuffer, faceCount: faces.length / 3, faceGroup });
 			})
 			.then(
 				() => signal.aborted || (this.pending.delete(key), this.failed.delete(key)),

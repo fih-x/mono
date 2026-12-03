@@ -11,7 +11,7 @@ test('a tile that leaves and comes back while loading is fetched, uploaded and c
 	});
 	let buffers = 0;
 	const layer = new BaseMapLayer();
-	Object.assign(layer, { gpu: { device: { createBuffer: () => (buffers++, { destroy: () => buffers-- }), createBindGroup: () => ({}), queue: { writeBuffer: () => {} } } }, pipeline: { getBindGroupLayout: () => ({}) } });
+	Object.assign(layer, { gpu: { device: { createBuffer: () => (buffers++, { destroy: () => buffers-- }), createBindGroup: () => ({}), queue: { writeBuffer: () => {} } } }, pipeline: { getBindGroupLayout: () => ({}) }, facePipeline: { getBindGroupLayout: () => ({}) } });
 	const tick = () => new Promise((done) => setTimeout(done, 5));
 	const want = (...keys: string[]) => stream(new Set(keys), layer.cache, layer.pending, (key, signal) => layer.load(key, signal));
 	// Left while its tile URL was still unknown: the stale load must not end the new load's wait.
@@ -31,7 +31,7 @@ test('a tile that leaves and comes back while loading is fetched, uploaded and c
 	await tick();
 	tiles.at(-1)!(new Response(new Uint8Array()));
 	await tick();
-	assert.deepEqual([tiles.length, layer.cache.entries.size, layer.pending.size, buffers], [3, 2, 0, 4]);
+	assert.deepEqual([tiles.length, layer.cache.entries.size, layer.pending.size, buffers], [3, 2, 0, 6]);
 });
 
 test('a failed tile waits 10 s before it is fetched again', async () => {
@@ -91,9 +91,22 @@ test('cached tiles that come into view fade in rather than appear at once', () =
 	Object.assign(globalThis, { fetch: () => new Promise(() => {}) });
 	const layer = new BaseMapLayer();
 	Object.assign(layer, { gpu: { device: { queue: { writeBuffer: () => {} } } } });
-	for (const key of ['0/0/0', '1/0/0', '1/1/0', '1/0/1', '1/1/1']) layer.cache.set(key, { center: [0, 0, 0], segments: key, count: 1, ready: 0 } as never);
+	for (const key of ['0/0/0', '1/0/0', '1/1/0', '1/0/1', '1/1/1']) layer.cache.set(key, { center: [0, 0, 0], segments: key, count: 1, ready: 0, faceCount: 0 } as never);
 	const drawn: string[] = [];
 	const pass = { setPipeline: () => {}, setBindGroup: () => {}, setVertexBuffer: (_: number, key: string) => drawn.push(key), draw: () => {} } as never;
 	layer.draw(pass, { camera: { lon: 10, lat: 45, altitude: 4, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 }, zoom: 1, eye: [0, 0, 3] } as never);
 	assert.deepEqual(drawn, ['0/0/0']);
+});
+
+test('every building face is drawn before any line, since lines write no depth to protect them', () => {
+	Object.assign(globalThis, { fetch: () => new Promise(() => {}) });
+	const layer = new BaseMapLayer();
+	Object.assign(layer, { gpu: { device: { queue: { writeBuffer: () => {} } } } });
+	for (const key of ['0/0/0', '1/0/0', '1/1/0', '1/0/1', '1/1/1']) layer.cache.set(key, { center: [0, 0, 0], count: 1, faceCount: 3, ready: 0 } as never);
+	// In view since long ago, so every fade has ended.
+	for (const key of ['1/0/0', '1/1/0', '1/0/1', '1/1/1']) layer.since.set(key, 0);
+	const draws: number[] = [];
+	const pass = { setPipeline: () => {}, setBindGroup: () => {}, setVertexBuffer: () => {}, draw: (count: number) => draws.push(count) } as never;
+	layer.draw(pass, { camera: { lon: 10, lat: 45, altitude: 2, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 }, zoom: 1, eye: [0, 0, 3] } as never);
+	assert.deepEqual([draws.length > 2, draws.indexOf(6) === draws.lastIndexOf(3) + 1, draws.slice(draws.indexOf(6)).every((count) => count === 6)], [true, true, true]);
 });
