@@ -232,6 +232,136 @@ main {
 	color: var(--muted-foreground);
 }
 
+.footer {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: 12px;
+	padding: 24px 32px;
+}
+
+.composer {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 12px;
+	border: 1px solid var(--border);
+	border-radius: 16px;
+	background: var(--card);
+}
+
+.composer textarea {
+	min-height: 20px;
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	color: inherit;
+	resize: none;
+	field-sizing: content;
+}
+
+.composer textarea:focus-visible {
+	outline: 0;
+}
+
+.composer:focus-within {
+	border-color: var(--muted-foreground);
+}
+
+.actions,
+.next {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.actions .mono,
+.next .mono {
+	flex: 1;
+}
+
+.context {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.context li {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 6px 4px 6px 10px;
+	border-left: 2px solid var(--muted-foreground);
+	border-radius: 4px;
+	background: var(--muted);
+}
+
+.context blockquote {
+	flex: 1;
+	margin: 0;
+	white-space: pre-wrap;
+}
+
+.context .icon-button {
+	width: 24px;
+	height: 24px;
+}
+
+/* Buttons: primary, outline and secondary; ghost and outline icon buttons. */
+.button,
+.icon-button {
+	display: inline-flex;
+	flex: none;
+	justify-content: center;
+	align-items: center;
+	gap: 8px;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	font: 500 14px/20px var(--sans);
+	color: var(--foreground);
+	cursor: pointer;
+}
+
+.button {
+	height: 36px;
+	padding: 0 16px;
+}
+
+.button.sm {
+	height: 28px;
+	padding: 0 12px;
+}
+
+.primary {
+	background: var(--foreground);
+	color: var(--primary-foreground);
+}
+
+.outline {
+	border-color: var(--border);
+	background: var(--card);
+}
+
+.secondary {
+	background: var(--secondary);
+}
+
+.icon-button {
+	width: 32px;
+	height: 32px;
+	padding: 0;
+}
+
+.ghost {
+	background: none;
+}
+
+:disabled {
+	cursor: default;
+	opacity: 0.5;
+}
+
 @media (max-width: 60rem) {
 	body {
 		grid-template-columns: 1fr;
@@ -376,39 +506,6 @@ main {
 	min-height: 53px;
 	margin-top: 0.6rem;
 	background: #d9d9d9;
-}
-
-.chat {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-end;
-	margin-top: 0.6rem;
-}
-
-.chat input {
-	width: 39rem;
-	max-width: 100%;
-	height: 78px;
-	text-align: center;
-}
-
-.chat button {
-	width: 95px;
-	margin-top: 1rem;
-	border: 0;
-	background: #d9d9d9;
-	font: 24px 'JetBrains Mono', ui-monospace, monospace;
-	cursor: pointer;
-}
-
-.next {
-	align-self: flex-end;
-	margin-top: auto;
-	padding: 0.7rem 3.2rem;
-	border: 0;
-	background: #d9d9d9;
-	font: 600 24px Inter, system-ui, sans-serif;
-	color: #000;
 }
 
 .stepper {
