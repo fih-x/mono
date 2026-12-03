@@ -19,6 +19,14 @@ test('paths cannot leave landing/', async () => {
 	}
 });
 
+test('front pages map to front/dist without leaving it', async () => {
+	assert.equal((await send('/app/sign-in')).headers['content-type'], 'text/html; charset=utf-8');
+	assert.equal((await send('/app/style.css')).headers['content-type'], 'text/css; charset=utf-8');
+	for (const path of ['/app/missing', '/app/../back/test/outside.html', '/app/%2e%2e/package.json']) {
+		assert.equal((await send(path)).statusCode, 404, path);
+	}
+});
+
 test('content type follows the extension allowlist', async () => {
 	assert.equal((await send('/')).headers['content-type'], 'text/html; charset=utf-8');
 	assert.equal((await send('/style.css')).headers['content-type'], 'text/css; charset=utf-8');
