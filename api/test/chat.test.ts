@@ -97,6 +97,9 @@ test('chat streams the reply after the stored history with Keenable, charges the
 	assert.deepEqual(requests[0]?.body.messages, [...HISTORY, { role: 'user', content: 'Hello' }]);
 	assert.deepEqual(requests[0]?.body.mcp_servers, [{ type: 'url', url: 'https://api.keenable.ai/mcp', name: 'keenable', authorization_token: 'keenable-key' }]);
 	assert.deepEqual(requests[0]?.body.tools, [{ type: 'mcp_toolset', mcp_server_name: 'keenable', default_config: { enabled: false }, configs: { search_web_pages: { enabled: true }, fetch_page_content: { enabled: true } } }]);
+	// The globe beside the chat follows the reply: fly_to objects for places, and demo datasets for heatmaps.
+	assert.match(String((requests[0]?.body as { system?: unknown }).system), /"fly_to"[\s\S]*"scale"/);
+	assert.match(String((requests[0]?.body as { system?: unknown }).system), /"dataset" instead of "image"/);
 	// The hold is booked in the ledger in the same batch as the balance.
 	const hold = statements.findIndex(({ sql }) => sql.includes('balance - ?'));
 	assert.deepEqual(statements[hold + 1]?.params.slice(0, 1), [-HOLD]);
