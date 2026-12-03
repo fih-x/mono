@@ -8,17 +8,17 @@ import { historyMessages, noticeFor, sendChat, startOpening } from './chat-strea
 import { mountGlobe } from './globe-view.ts';
 import { CandidateList, CandidateView } from './components/Candidates.tsx';
 import { Icon } from './components/Icon.tsx';
+import { Deep, type DeepState } from './components/Deep.tsx';
 import { Fuzzy, type FuzzyState } from './components/Fuzzy.tsx';
-import { ChatStatus, Facts, SearchReport, Stage, Thread } from './components/Primitives.tsx';
-import { quote, search } from './reports.ts';
+import { ChatStatus, Facts, Stage, Thread } from './components/Primitives.tsx';
+import { buy, newOrder, quote, search, type Order } from './reports.ts';
 import type { Attachment, Candidate, Message, SearchData } from './search.ts';
 
-// What the deep search found: nothing until /api/reports is wired here; the stages say so instead of showing example data.
-// The fuzzy search is live: Keenable web results and the data sources Claude ranked for the requirements.
+// The fuzzy search is live (Keenable web results and the data sources Claude ranked), and so is the deep search (one paid
+// report on the picked sources); parsed requirements, candidates and site reports have no backend yet and stay empty.
 const DATA: SearchData = {
 	parsed: [],
 	candidates: [],
-	deep: { intro: 'The extended site research is not connected yet.', findings: [], checked: { meta: '', sources: [], rest: [] }, outro: '' },
 	reports: [],
 };
 const QUOTES = { latest: 0 };
@@ -53,6 +53,9 @@ function RegionPage() {
 	const [query, setQuery] = useState('');
 	const [sources, setSources] = useState<string[]>([]);
 	const [total, setTotal] = useState<number>();
+	const [deep, setDeep] = useState<DeepState>('idle');
+	// The confirmed order; a retry after no answer repeats it with the same idempotency key, so it is charged at most once.
+	const [order, setOrder] = useState<Order>();
 	const [selected, setSelected] = useState<Candidate>();
 	// Passages marked in candidate reports, for the chat to send along; each stays until removed.
 	const [context, setContext] = useState<{ candidate: string; text: string }[]>([]);
@@ -107,6 +110,14 @@ function RegionPage() {
 		const price = typeof fuzzy === 'object' && urls.length > 0 ? await quote(fuzzy.query, urls) : undefined;
 		if (ticket === QUOTES.latest) setTotal(price);
 	}
+	// The deep search (/api/reports): debits the confirmed price, writes the report and refunds it when that fails. A changed
+	// price waits for a new confirmation; too few credits leave for the credits section (buy).
+	async function runDeep(next: Order) {
+		show(2);
+		setOrder(next);
+		setDeep('running');
+		setDeep((await buy(next)) ?? 'unavailable');
+	}
 	function thread(index: number) {
 		// The landing query and its reply follow the stored history in the first stage.
 		const lines = index === 0 ? [...messages[0]!.slice(0, HISTORY.length), ...opening, ...messages[0]!.slice(HISTORY.length)] : messages[index]!;
@@ -128,11 +139,11 @@ function RegionPage() {
 	const summaries = [
 		`${region.split(',')[0]} · ${requirements.length} needs · ${files[0]!.length} files`,
 		`${typeof fuzzy === 'object' ? fuzzy.results.length : 0} results · ${sources.length} sources${total === undefined ? '' : ` · ${credits(total)} quoted`}`,
-		DATA.deep.findings.map((findings) => `${candidate(findings.candidate).index} ${findings.status}`).join(' · '),
+		typeof deep === 'object' && 'status' in deep ? `${deep.sources.length} sources · ${deep.status} · ${credits(deep.price)}` : '',
 	];
 	const next = current < reached ? { hint: `Editing ${STAGES[current]!.toLowerCase()} re-runs the stages after it`, action: <button type="button" className="button primary" onClick={() => go(reached)}>Back to 0{reached + 1} · {STAGES[reached]!.toLowerCase()} <Icon name="arrow-right" /></button> } : [
 		{ hint: told ? `${requirements.length} needs · ${files[0]!.length} files` : 'region and brief', action: <button form="requirements" className="button primary">Start the initial search <Icon name="arrow-right" /></button> },
-		{ hint: total === undefined ? '' : `${credits(total)} quoted · ${credits(Number(credit) - total)} left after`, action: <button type="button" className="button primary" onClick={() => show(2)}>Run extended site research <Icon name="arrow-right" /></button> },
+		{ hint: total === undefined ? '' : `${credits(total)} quoted · ${credits(Number(credit) - total)} left after`, action: <button type="button" className="button primary" disabled={typeof fuzzy !== 'object' || sources.length === 0 || total === undefined || deep === 'running'} onClick={() => void runDeep(newOrder(typeof fuzzy === 'object' ? fuzzy.query : query, sources, total!))}>Run extended site research <Icon name="arrow-right" /></button> },
 		{ hint: '', action: DATA.candidates.length === 0 ? null : <button type="button" className="button primary" onClick={() => open(DATA.candidates[0]!.id)}>Open site {DATA.candidates[0]!.index} <Icon name="arrow-right" /></button> },
 		{ hint: '', action: report === undefined ? <button type="button" className="button outline" disabled>Download .md <Icon name="download" /></button> : <a className="button outline" download={`${selected!.name}.md`} href={`data:text/markdown;charset=utf-8,${encodeURIComponent(report.markdown)}`}>Download .md <Icon name="download" /></a> },
 	][current]!;
@@ -161,20 +172,7 @@ function RegionPage() {
 				)}
 				{current < 2 ? null : (
 					<Stage number="03" title={STAGES[2]!} done={current > 2} summary={summaries[2]!} onOpen={() => go(2)}>
-						<p>{DATA.deep.intro}</p>
-						<ol className="cards">
-							{DATA.deep.findings.map((findings) => (
-								<li key={findings.candidate}>
-									<button type="button" className="card" onClick={() => open(findings.candidate)}>
-										<span className="head"><span className="index">{candidate(findings.candidate).index}</span><span className={findings.meetsAll ? 'badge' : 'badge outline'}>{findings.status}</span></span>
-										<span className="name">{candidate(findings.candidate).name}</span>
-										<Facts facts={findings.facts} />
-									</button>
-								</li>
-							))}
-						</ol>
-						<SearchReport title="What I checked" restTitle="Not checked" searched={DATA.deep.checked} />
-						<p>{DATA.deep.outro}</p>
+						<Deep state={deep} sources={sources.length} onRetry={() => void runDeep(order!)} onConfirm={(price) => void runDeep(newOrder(order!.query, order!.urls, price))} />
 						{thread(2)}
 					</Stage>
 				)}

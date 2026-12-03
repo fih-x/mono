@@ -24,13 +24,6 @@ export interface Candidate {
 	score: string;
 }
 
-export interface Findings {
-	candidate: string;
-	facts: Fact[];
-	status: string;
-	meetsAll: boolean;
-}
-
 // A site report, written as Markdown.
 export interface Report {
 	candidate: string;
@@ -55,6 +48,5 @@ export interface Searched {
 export interface SearchData {
 	parsed: Fact[];
 	candidates: Candidate[];
-	deep: { intro: string; findings: Findings[]; checked: Searched; outro: string };
 	reports: Report[];
 }
