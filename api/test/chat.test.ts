@@ -100,6 +100,9 @@ test('chat streams the reply after the stored history with Keenable, charges the
 	// The globe beside the chat follows the reply: fly_to objects for places, and demo datasets for heatmaps.
 	assert.match(String((requests[0]?.body as { system?: unknown }).system), /"fly_to"[\s\S]*"scale"/);
 	assert.match(String((requests[0]?.body as { system?: unknown }).system), /"dataset" instead of "image"/);
+	// The acknowledgement before the searches already flies the globe when the request names a place, and its example shows how.
+	assert.match(String((requests[0]?.body as { system?: unknown }).system), /when the request names a place, that first message also flies the globe there with a fly_to object/);
+	assert.match(String((requests[0]?.body as { system?: unknown }).system), /The acknowledgement before your searches is its own message, such as \[\{"type": "info", [^\]]*\{"type": "fly_to", "Latitude": [\d.-]+, "Longitude": [\d.-]+, "scale": "\w+"\}\]/);
 	// The hold is booked in the ledger in the same batch as the balance.
 	const hold = statements.findIndex(({ sql }) => sql.includes('balance - ?'));
 	assert.deepEqual(statements[hold + 1]?.params.slice(0, 1), [-HOLD]);
