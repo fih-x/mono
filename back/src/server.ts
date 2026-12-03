@@ -30,8 +30,8 @@ export function createBack(productName: string, api: URL, tiles: TileProxy, trus
 			res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' }).end(TILEJSON);
 			return;
 		}
-		if (pathname.startsWith('/globe/tiles/')) {
-			// The one approved catch (Bendik): when OpenFreeMap cannot be reached, only this tile fails, with 502; back stays up.
+		if (pathname.startsWith('/globe/tiles/') || pathname.startsWith('/globe/terrain/')) {
+			// The one approved catch (Bendik): when an upstream cannot be reached, only this tile fails, with 502; back stays up.
 			tiles(pathname, clientAddress(req, trusted) ?? '', res).catch(() => res.writeHead(502, { 'Cache-Control': 'no-store' }).end());
 			return;
 		}
