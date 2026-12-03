@@ -40,4 +40,7 @@ test('the old level of detail stays drawn until the new one covers the view, in 
 	assert.deepEqual([...drawable(new Set(['2/1/1']), loaded('2/1/1', '3/2/2'))], ['2/1/1']);
 	assert.deepEqual([...drawable(children, loaded('3/2/2'))], ['3/2/2']);
 	assert.deepEqual([...drawable(children, loaded())], []);
+	// The nearest loaded ancestor may be several levels up; it hides the loaded neighbouring group it also covers.
+	assert.deepEqual([...drawable(children, loaded('1/0/0'))], ['1/0/0']);
+	assert.deepEqual([...drawable(new Set([...children, '3/0/2', '3/1/2', '3/0/3', '3/1/3']), loaded('1/0/0', '3/0/2', '3/1/2', '3/0/3', '3/1/3'))], ['1/0/0']);
 });
