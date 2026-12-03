@@ -1,18 +1,12 @@
 {
   "name": "mono",
   "private": true,
-  "workspaces": [
-    "landing",
-    "front",
-    "api",
-    "database",
-    "back"
-  ],
+  "packageManager": "pnpm@10.34.9",
   "scripts": {
     "prepare": "husky",
-    "dev": "node --env-file=.env scripts/dev.mjs",
-    "test": "npm test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "dev": "node scripts/dev.mjs",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",
