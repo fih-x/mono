@@ -76,7 +76,8 @@ const childrenOf = (key: string): string[] => {
 
 // What to draw for the visible tiles, so the globe never goes blank while a new level of detail loads, in either
 // direction. A visible tile shows once all its visible siblings are loaded; until then the nearest loaded ancestor stands
-// in (zooming in). A visible tile that is not loaded yet shows its loaded children instead (zooming out).
+// in (zooming in). A visible tile that is not loaded yet shows its loaded children instead (zooming out). Where a stand-in
+// ancestor also covers loaded tiles, only the ancestor is drawn, so two levels of detail never overlap.
 export function drawable(visible: Set<string>, loaded: (key: string) => boolean): Set<string> {
 	const draw = new Set<string>();
 	for (const key of visible) {
@@ -92,5 +93,6 @@ export function drawable(visible: Set<string>, loaded: (key: string) => boolean)
 		else if (ancestor !== key && loaded(ancestor)) draw.add(ancestor);
 		else if (loaded(key)) draw.add(key);
 	}
-	return draw;
+	const covered = (key: string): boolean => !key.startsWith('0/') && (draw.has(parentOf(key)) || covered(parentOf(key)));
+	return new Set([...draw].filter((key) => !covered(key)));
 }
