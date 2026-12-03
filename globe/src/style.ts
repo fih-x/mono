@@ -1,7 +1,7 @@
 // Line art on white: blue water outlines, black land lines (lighter and thinner the finer the feature); per style index
-// the colour (RGBA) and the width in pixels.
-export const STYLES = [[0.1, 0.35, 0.85, 1, 1.2], [0, 0, 0, 1, 1.2], [0, 0, 0, 0.55, 0.8], [0, 0, 0, 0.9, 1], [0, 0, 0, 0.6, 0.6], [0, 0, 0, 0.85, 0.6]];
-// Building edges: thin, nearly black outlines on white faces.
+// the colour (RGBA), the width in pixels and, optionally, the distance in camera heights beyond which the lines fade out.
+export const STYLES = [[0.1, 0.35, 0.85, 1, 1.2], [0, 0, 0, 1, 1.2], [0, 0, 0, 0.55, 0.8], [0, 0, 0, 0.9, 1], [0, 0, 0, 0.6, 0.6], [0, 0, 0, 0.85, 0.6, 2]];
+// Building edges: thin, nearly black outlines on white faces, fading out in the distance where they would merge into black.
 export const BUILDING_STYLE = 5;
 const MAJOR_ROADS = ['motorway', 'trunk', 'primary'];
 // Paths, tracks, ferries and service roads cover fields and lakes with noise rather than line art.
