@@ -186,3 +186,7 @@ input {
 		animation-duration: 2.4s;
 	}
 }
+
+nav a {
+	margin-right: 1rem;
+}

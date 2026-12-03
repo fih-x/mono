@@ -1,9 +1,10 @@
-import { Suspense, use, useState, type FormEvent } from 'react';
+import { Suspense, use, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { deleteAccount, rename, signOut } from './actions.ts';
 import { getJson } from './api.ts';
 import { loadApiKeys } from './api-keys.ts';
 import { ApiKeys } from './components/ApiKeys.tsx';
+import { Search } from './components/Search.tsx';
 import { checkout, loadCredits, SectionBoundary, type CreditsData } from './credits.ts';
 
 interface Account {
@@ -76,4 +77,20 @@ function AccountPage() {
 	);
 }
 
-createRoot(document.querySelector('#root')!).render(<AccountPage />);
+function subscribe(onChange: () => void): () => void {
+	addEventListener('hashchange', onChange);
+	return () => removeEventListener('hashchange', onChange);
+}
+
+// The URL hash picks the view, so the in-memory token survives switching between them.
+function App() {
+	const hash = useSyncExternalStore(subscribe, () => location.hash);
+	return (
+		<>
+			<nav><a href="#">Account</a> <a href="#search">Search</a></nav>
+			{hash === '#search' ? <Search /> : <AccountPage />}
+		</>
+	);
+}
+
+createRoot(document.querySelector('#root')!).render(<App />);
