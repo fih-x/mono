@@ -1,80 +1,120 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { Input } from '@base-ui/react/input';
+import { useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { CandidateList, CandidateView, type Candidate } from './components/Candidates.tsx';
+import { Icon } from './components/Icon.tsx';
+import { Facts, Stage, Thread } from './components/Primitives.tsx';
+import { EXAMPLE, EXAMPLE_INPUT } from './example.ts';
+import type { Attachment, Candidate, Message } from './search.ts';
 
-// Steps after the inputs, in order: each keeps its own results, and the chat writes into the latest one.
-const SEARCHES = [{ id: 'fuzzy', title: 'fuzzy search' }, { id: 'hard', title: 'hard search' }];
-// Found by the search once its API exists; until then there are none to pick.
-const CANDIDATES: Candidate[] = [];
+// What the search found, and what the user typed, attached and chatted: the examples from the design until the API exists.
+const DATA = EXAMPLE;
+const STAGES = ['Region and requirements', 'Fuzzy search', 'Deep search', 'Candidate'];
+const LABELS = ['requirements', 'fuzzy search', 'deep search', 'candidate'];
 const OVERLAY = document.querySelector('#overlay')!;
+const STAGE_LABEL = document.querySelector('#stage')!;
+const RAIL = document.querySelector('#rail')!;
 
-function Search({ id, title, messages, children }: { id: string; title: string; messages: string[]; children?: ReactNode }) {
-	return (
-		<section id={id} className="search">
-			<h2>{title}</h2>
-			<ol className="results" aria-live="polite">{messages.map((message, index) => <li key={index}>{message}</li>)}</ol>
-			{children}
-		</section>
-	);
+function candidate(id: string): Candidate {
+	return DATA.candidates.find((other) => other.id === id)!;
 }
 
-// Where to look and what the site needs, then the fuzzy and hard search on it. #map, left of the panel, is left empty for the map view.
+// The chat column: region and requirements, then the fuzzy and the deep search, then one candidate. #map, left of it, is left empty for the globe.
 function RegionPage() {
-	const [files, setFiles] = useState<File[]>([]);
-	const [searches, setSearches] = useState(0);
-	const [messages, setMessages] = useState<string[][]>(SEARCHES.map(() => []));
+	const [stage, setStage] = useState(0);
+	const [region, setRegion] = useState(new URLSearchParams(location.search).get('region') ?? EXAMPLE_INPUT.region);
+	const [messages, setMessages] = useState<Message[][]>(EXAMPLE_INPUT.chats);
+	const [files, setFiles] = useState<Attachment[][]>(EXAMPLE_INPUT.files);
+	const [sources, setSources] = useState(DATA.fuzzy.sources.map((source) => source.id));
 	const [selected, setSelected] = useState<Candidate>();
-	function next(event: FormEvent) {
-		event.preventDefault();
-		setSearches(Math.max(searches, 1));
-	}
+	const current = selected === undefined ? stage : 3;
+	const total = DATA.fuzzy.sources.filter((source) => sources.includes(source.id)).reduce((sum, source) => sum + source.price, 0);
+	const told = messages[0]!.length + files[0]!.length > 0;
 	function send(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		const input = event.currentTarget.elements.namedItem('message') as HTMLInputElement;
-		setMessages(messages.map((list, index) => index === searches - 1 ? [...list, input.value] : list));
+		const input = event.currentTarget.elements.namedItem('message') as HTMLTextAreaElement;
+		setMessages(messages.map((list, index) => index === current ? [...list, { role: 'user', text: input.value }] : list));
 		input.value = '';
 	}
+	function thread(index: number) {
+		return <Thread messages={messages[index]!} files={files[index]!} onRemoveFile={(at) => setFiles(files.map((list, other) => other === index ? list.filter((_, file) => file !== at) : list))} />;
+	}
+	// Jumps to a stage from the rail; the last stage shows the candidate last looked at, or the first.
+	function go(index: number) {
+		setStage(Math.min(index, 2));
+		setSelected(index === 3 ? selected ?? DATA.candidates[0] : undefined);
+	}
+	function open(id: string) {
+		setStage(2);
+		setSelected(candidate(id));
+	}
+	const summaries = [
+		`${region.split(',')[0]} · ${DATA.parsed.length} requirements · ${files[0]!.length} files`,
+		`${DATA.candidates.length} candidates · ${sources.length} APIs · CHF ${total} paid`,
+		DATA.deep.findings.map((findings) => `${candidate(findings.candidate).index} ${findings.status}`).join(' · '),
+	];
+	const next = [
+		{ hint: told ? `${DATA.parsed.length} requirements · ${files[0]!.length} files` : 'region and requirements', action: <button form="requirements" className="button primary">Continue to fuzzy search <Icon name="arrow-right" /></button> },
+		{ hint: `${sources.length} sources selected · CHF ${total}`, action: <button type="button" className="button primary" onClick={() => setStage(2)}>{total > 0 ? <>Pay CHF {total} and run deep search <Icon name="lock" /></> : <>Run deep search <Icon name="arrow-right" /></>}</button> },
+		{ hint: `${DATA.deep.findings.length} of ${DATA.candidates.length} candidates done`, action: <button type="button" className="button primary" onClick={() => open(DATA.candidates[0]!.id)}>Open candidate {DATA.candidates[0]!.index} <Icon name="arrow-right" /></button> },
+		{ hint: '', action: <button type="button" className="button outline" disabled>Download report <Icon name="file-text" /></button> },
+	][current]!;
 	return (
 		<>
-			<form id="inputs" className={searches > 0 ? undefined : 'centered'} onSubmit={next}>
-				<h2>region</h2>
-				<label htmlFor="region" className="hint">what region</label>
-				<div className="frame"><input id="region" name="region" /></div>
-				<h2>requirements / input</h2>
-				<label htmlFor="requirements" className="hint">describe everything the location must meet, and add documents such as PDFs</label>
-				<textarea id="requirements" name="requirements" placeholder="text, or files" />
-				<ul>{files.map((file, index) => <li key={index}>{file.name}</li>)}</ul>
-				<label className="add">
-					<span aria-hidden="true">+</span> add
-					<input type="file" multiple onChange={(event) => setFiles([...files, ...event.target.files!])} />
-				</label>
-			</form>
-			{SEARCHES.slice(0, searches).map((search, index) => (
-				<Search key={search.id} id={search.id} title={search.title} messages={messages[index]!}>
-					{search.id === 'fuzzy' ? <div className="apis" /> : null}
-				</Search>
-			))}
-			{searches > 0 ? (
-				<form className="chat" onSubmit={send}>
-					<input name="message" aria-label="message" placeholder="discuss the results" required />
-					<button aria-label="send">-&gt;</button>
+			<div className="body">
+				<Stage number="01" title={STAGES[0]!} done={current > 0} summary={summaries[0]!}>
+					<form id="requirements" className="stack" onSubmit={(event) => { event.preventDefault(); setStage(1); }}>
+						<label htmlFor="region" className="label muted">Region</label>
+						<Input id="region" className="input" value={region} onValueChange={setRegion} required />
+						<p className="label muted">Requirements</p>
+						<p>What does the site need? Size, access, utilities, zoning, budget, timeline. Write it out or attach briefs as PDF.</p>
+						{thread(0)}
+						{told ? <div className="card parsed"><p className="label muted">Parsed requirements</p><Facts facts={DATA.parsed} /></div> : null}
+					</form>
+				</Stage>
+				{current < 1 ? null : (
+					<Stage number="02" title={STAGES[1]!} done={current > 1} summary={summaries[1]!}>
+						<p>{DATA.fuzzy.intro}</p>
+						{thread(1)}
+					</Stage>
+				)}
+				{current < 2 ? null : (
+					<Stage number="03" title={STAGES[2]!} done={current > 2} summary={summaries[2]!}>
+						<p>{DATA.deep.intro}</p>
+						<p>{DATA.deep.outro}</p>
+						{thread(2)}
+					</Stage>
+				)}
+				{selected === undefined ? null : (
+					<Stage number="04" title={`Candidate ${selected.index} · ${selected.name}`} done={false} summary="">
+						{thread(3)}
+					</Stage>
+				)}
+			</div>
+			<footer className="footer">
+				<form className="composer" onSubmit={send}>
+					<textarea name="message" aria-label="message" placeholder="Ask about the results, or add requirements…" rows={1} required />
+					<div className="actions">
+						<label className="icon-button ghost" aria-label="attach files">
+							<Icon name="paperclip" />
+							<input type="file" accept=".pdf,.txt,text/plain,application/pdf" multiple onChange={(event) => setFiles(files.map((list, index) => index === current ? [...list, ...event.target.files!] : list))} />
+						</label>
+						<span className="mono muted">text or pdf</span>
+						<button className="button primary sm">Send <Icon name="arrow-right" /></button>
+					</div>
 				</form>
-			) : null}
-			{searches === 0 ? <button form="inputs" className="next">next step (fuzzy search)</button> : null}
-			{searches === 1 ? <button type="button" className="next" onClick={() => setSearches(2)}>next step (hard search) (paid)</button> : null}
-			{searches > 0 ? (
-				<nav className="stepper" aria-label="steps">
-					{[{ id: 'inputs', title: 'region and requirements' }, ...SEARCHES.slice(0, searches)].map((step, index) => (
-						<a key={step.id} href={`#${step.id}`} title={step.title} aria-current={index === searches ? 'step' : undefined}>{index + 1}</a>
-					))}
-				</nav>
-			) : null}
+				<div className="next"><span className="mono muted">{next.hint}</span>{next.action}</div>
+			</footer>
+			{createPortal(`0${current + 1} / 04 · ${LABELS[current]}`, STAGE_LABEL)}
 			{createPortal(
-				selected !== undefined
-					? <CandidateView candidate={selected} candidates={CANDIDATES} onSelect={setSelected} onClose={() => setSelected(undefined)} />
-					: searches > 0 && CANDIDATES.length > 0 ? <CandidateList candidates={CANDIDATES} onSelect={setSelected} /> : null,
-				OVERLAY,
+				<ol className="stepper" aria-label="stages">
+					{STAGES.map((title, index) => (
+						<li key={title}>
+							<button type="button" title={title} aria-current={index === current ? 'step' : undefined} className={index < current ? 'done' : undefined} onClick={() => go(index)}>{index + 1}</button>
+						</li>
+					))}
+				</ol>,
+				RAIL,
 			)}
 		</>
 	);
