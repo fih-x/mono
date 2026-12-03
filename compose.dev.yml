@@ -1,4 +1,4 @@
-# For `npm run dev`: publish MySQL on the host so the watch-mode services can reach it.
+# For `pnpm run dev`: publish MySQL on the host so the watch-mode services can reach it.
 services:
   mysql:
     ports:

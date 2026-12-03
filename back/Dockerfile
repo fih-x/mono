@@ -1,16 +1,18 @@
 # Builds front and landing with the dev tooling, then serves them with back, which needs nothing beyond Node.
 FROM node:22.23.5-slim AS build
 WORKDIR /app
-COPY package.json package-lock.json tsconfig.base.json ./
+RUN corepack enable
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY landing/package.json landing/
 COPY front/package.json front/
 COPY api/package.json api/
 COPY database/package.json database/
 COPY back/package.json back/
-RUN npm ci --ignore-scripts
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter mono --filter front --filter landing
 COPY front front
 COPY landing landing
-RUN npm run build -w front && npm run build -w landing
+RUN pnpm --filter front run build && pnpm --filter landing run build
 
 FROM node:22.23.5-slim
 WORKDIR /app
