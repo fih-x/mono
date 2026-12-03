@@ -1,0 +1,66 @@
+// Web Mercator tile math, the zoom for a camera altitude, and the streaming of tiles: an LRU of decoded tiles plus
+// in-flight fetches that are aborted once their tile leaves the view.
+export const MAX_ZOOM = 14;
+
+export function tileKey(z: number, x: number, y: number): string {
+	return `${z}/${x}/${y}`;
+}
+
+export function tileOf(lon: number, lat: number, z: number): [number, number] {
+	const n = 2 ** z;
+	const phi = (lat * Math.PI) / 180;
+	const x = Math.floor(((lon + 180) / 360) * n);
+	const y = Math.floor(((1 - Math.log(Math.tan(phi) + 1 / Math.cos(phi)) / Math.PI) / 2) * n);
+	return [Math.min(n - 1, Math.max(0, x)), Math.min(n - 1, Math.max(0, y))];
+}
+
+// Longitude and latitude of a (fractional) tile coordinate: x and y may carry the position inside the tile.
+export function lonLatOf(z: number, x: number, y: number): [number, number] {
+	const n = 2 ** z;
+	return [(x / n) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI];
+}
+
+// Roughly four tiles across the view: a tile spans 2π/2^z radians and the view about altitude/2 (altitude in earth radii).
+export function zoomFor(altitude: number): number {
+	return Math.max(0, Math.min(MAX_ZOOM, Math.round(Math.log2((4 * Math.PI) / altitude))));
+}
+
+export class TileCache<T> {
+	readonly entries = new Map<string, T>();
+	readonly capacity: number;
+	readonly onEvict: (value: T) => void;
+
+	constructor(capacity: number, onEvict: (value: T) => void) {
+		this.capacity = capacity;
+		this.onEvict = onEvict;
+	}
+
+	get(key: string): T | undefined {
+		const value = this.entries.get(key);
+		if (value !== undefined) this.entries.delete(key);
+		if (value !== undefined) this.entries.set(key, value);
+		return value;
+	}
+
+	set(key: string, value: T): void {
+		this.entries.set(key, value);
+		for (const [oldest, evicted] of this.entries) {
+			if (this.entries.size <= this.capacity) break;
+			this.entries.delete(oldest);
+			this.onEvict(evicted);
+		}
+	}
+}
+
+// Starts a load for every wanted tile that is neither cached nor in flight, and aborts in-flight tiles no longer wanted.
+export function stream<T>(wanted: Set<string>, cache: TileCache<T>, pending: Map<string, AbortController>, load: (key: string, signal: AbortSignal) => void): void {
+	for (const [key, controller] of pending) if (!wanted.has(key)) {
+		controller.abort();
+		pending.delete(key);
+	}
+	for (const key of wanted) if (!cache.entries.has(key) && !pending.has(key)) {
+		const controller = new AbortController();
+		pending.set(key, controller);
+		load(key, controller.signal);
+	}
+}
