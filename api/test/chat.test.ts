@@ -17,6 +17,9 @@ const EVENTS = [
 	{ type: 'content_block_start', index: 3, content_block: { type: 'text', text: '' } },
 	{ type: 'content_block_delta', index: 3, delta: { type: 'text_delta', text: 'Hi' } },
 	{ type: 'content_block_stop', index: 3 },
+	{ type: 'content_block_start', index: 4, content_block: { type: 'text', text: '' } },
+	{ type: 'content_block_delta', index: 4, delta: { type: 'text_delta', text: 'There.' } },
+	{ type: 'content_block_stop', index: 4 },
 	{ type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 500 } },
 	{ type: 'message_stop' },
 ];
@@ -68,7 +71,7 @@ test('chat streams the reply after the stored history with Keenable, charges the
 	const { db, statements } = chatDb(1);
 	const app = buildApp(TEST_CONFIG, db, { write() {} });
 	const response = await app.inject({ method: 'POST', url: '/api/chat', headers: AUTH, payload: { message: 'Hello' } });
-	assert.equal(response.body, 'data: "Hi"\n\nevent: done\ndata: "end_turn"\n\n');
+	assert.equal(response.body, 'data: "Hi"\n\ndata: "\\n\\n"\n\ndata: "There."\n\nevent: done\ndata: "end_turn"\n\n');
 	assert.equal(requests[0]?.authorization, 'Bearer anthropic-key');
 	assert.deepEqual(requests[0]?.body.messages, [...HISTORY, { role: 'user', content: 'Hello' }]);
 	assert.deepEqual(requests[0]?.body.mcp_servers, [{ type: 'url', url: 'https://api.keenable.ai/mcp', name: 'keenable', authorization_token: 'keenable-key' }]);
@@ -77,7 +80,7 @@ test('chat streams the reply after the stored history with Keenable, charges the
 	const [refund, ledger, turn] = await settled(statements);
 	assert.deepEqual(refund?.params, [17, '7']);
 	assert.deepEqual(ledger?.params.slice(0, 2), ['7', -3]);
-	assert.deepEqual(turn?.params, ['7', 'Hello', '7', 'Hi']);
+	assert.deepEqual(turn?.params, ['7', 'Hello', '7', 'Hi\n\nThere.']);
 });
 
 test('a reply that fails before any text refunds the whole hold and stores nothing', async (t) => {

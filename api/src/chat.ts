@@ -22,7 +22,7 @@ const KEENABLE = { type: 'url', url: 'https://api.keenable.ai/mcp', name: 'keena
 const KEENABLE_TOOLS = { type: 'mcp_toolset', mcp_server_name: KEENABLE.name, default_config: { enabled: false }, configs: { search_web_pages: { enabled: true }, fetch_page_content: { enabled: true } } } as const;
 const SYSTEM = `You are the assistant of a location intelligence product that combines hard data (zoning, foot traffic, climate) with fuzzy data (reviews, blogs, online sentiment) into location reports. Help the user think through site selection. Be concise.
 
-For web searches, use the Keenable tools: search_web_pages to find pages, fetch_page_content when the snippets are not enough. Search whenever current or local facts matter.
+For web searches, use the Keenable tools: search_web_pages to find pages, fetch_page_content when the snippets are not enough. Search whenever current or local facts matter. Before your first search, write one short sentence acknowledging the request and saying what you are about to look up, so the user sees a reply right away; then run the searches.
 
 Whenever an answer contains structured data, such as a list of places, comparisons, figures or options, present it as a Markdown table. Give every table a Source column, and fill it in each row with the URL that row's data came from; write "n/a" when a row has no web source.
 
@@ -72,6 +72,11 @@ export async function chatRoutes(app: FastifyInstance, { db, apiKey, keenableApi
 			streamed = true;
 			reply.raw.write(`data: ${JSON.stringify(text)}\n\n`);
 		});
+		// Text blocks around tool calls, such as the acknowledgement and the answer after the searches, are separate paragraphs.
+		let textBlocks = 0;
+		stream.on('streamEvent', (event) => {
+			if (event.type === 'content_block_start' && event.content_block.type === 'text' && textBlocks++ > 0) reply.raw.write(`data: ${JSON.stringify('\n\n')}\n\n`);
+		});
 		reply.raw.on('close', () => stream.abort());
 		// Logs the error class only: API errors can quote the request.
 		const final = await stream.finalMessage().catch((error: Error) => (request.log.error({ type: error.name }, 'chat reply failed'), null));
@@ -81,7 +86,7 @@ export async function chatRoutes(app: FastifyInstance, { db, apiKey, keenableApi
 		const usage = final?.usage;
 		const keenableUnits = final?.content.reduce((units, block) => units + (block.type !== 'mcp_tool_use' ? 0 : block.name === 'fetch_page_content' ? ((block.input as { urls?: unknown[] }).urls?.length ?? 1) : 1), 0) ?? 0;
 		const cost = usage === undefined ? (streamed ? HOLD_CREDITS : 0) : Math.min(HOLD_CREDITS, Math.ceil((usage.input_tokens * INPUT_CREDITS_PER_MTOK + usage.output_tokens * OUTPUT_CREDITS_PER_MTOK) / 1e6 + keenableUnits * KEENABLE_CREDITS_PER_UNIT));
-		const text = final?.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('') ?? '';
+		const text = final?.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n\n') ?? '';
 		const settle = [
 			{ sql: 'UPDATE credit_balances SET balance = balance + ? WHERE account_id = ?', params: [HOLD_CREDITS - cost, accountId] },
 			{ sql: "INSERT INTO credit_ledger (account_id, delta, kind, ref) VALUES (?, ?, 'chat', ?)", params: [accountId, -cost, randomUUID()] },
