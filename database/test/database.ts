@@ -14,7 +14,8 @@ export async function connectTestDatabase() {
   await connection.changeUser({ database: TEST_DATABASE });
   after(async () => {
     await connection.query(`DROP DATABASE ${TEST_DATABASE}`);
-    await connection.query("DELETE FROM mysql.db WHERE Db = ?; DELETE FROM mysql.tables_priv WHERE Db = ?; FLUSH PRIVILEGES", [
+    await connection.query("DELETE FROM mysql.db WHERE Db = ?; DELETE FROM mysql.tables_priv WHERE Db = ?; DELETE FROM mysql.columns_priv WHERE Db = ?; FLUSH PRIVILEGES", [
+      TEST_DATABASE,
       TEST_DATABASE,
       TEST_DATABASE,
     ]);
