@@ -85,70 +85,102 @@ hgroup p {
 	animation: spin 30s steps(48) infinite;
 }
 
+form {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12px;
+	width: 560px;
+	max-width: 100%;
+	animation: rise 0.8s 0.15s ease-out both;
+}
+
+label {
+	font: 600 15px/22px var(--sans);
+	letter-spacing: -0.075px;
+}
+
+.composer {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	width: 100%;
+	padding: 12px;
+	border: 1px solid var(--border);
+	border-radius: 16px;
+	background: var(--muted);
+}
+
+.composer:focus-within {
+	border-color: var(--muted-foreground);
+}
+
+textarea {
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	color: inherit;
+	resize: none;
+	field-sizing: content;
+}
+
+textarea::placeholder {
+	color: var(--muted-foreground);
+}
+
+textarea:focus-visible {
+	outline: 0;
+}
+
+.actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.hint {
+	flex: 1;
+	font: 12px/16px var(--mono);
+	color: var(--muted-foreground);
+}
+
+.icon-button {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 8px;
+	color: var(--foreground);
+}
+
+.icon-button:hover {
+	background: var(--hover);
+}
+
+button {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 28px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 8px;
+	background: var(--foreground);
+	font: 500 14px/20px var(--sans);
+	color: var(--primary-foreground);
+	cursor: pointer;
+}
+
+button:hover {
+	background: #333331;
+}
+
 a:focus-visible,
 button:focus-visible {
 	outline: 2px solid var(--foreground);
 	outline-offset: 2px;
-}
-
-.lead {
-	max-width: 36rem;
-	margin: 0 auto 2rem;
-	font-size: 1.125rem;
-	color: var(--muted);
-	animation: rise 0.8s 0.15s ease-out both;
-}
-
-.primary {
-	display: inline-block;
-	padding: 0.625rem 1.25rem;
-	border-radius: 0.5rem;
-	background: var(--accent);
-	color: #fff;
-	font-weight: 600;
-	text-decoration: none;
-}
-
-ul {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-	gap: 1.25rem;
-	margin: 4rem 0 3rem;
-	padding: 0;
-	list-style: none;
-	text-align: left;
-}
-
-li {
-	padding: 1.5rem;
-	border: 1px solid var(--line);
-	border-radius: 0.75rem;
-	background: var(--surface);
-	transition: transform 0.2s, box-shadow 0.2s;
-}
-
-li:hover {
-	transform: translateY(-0.25rem);
-	box-shadow: 0 0.5rem 1.5rem rgb(20 33 61 / 0.08);
-}
-
-li strong {
-	display: block;
-	margin-bottom: 0.5rem;
-	font-size: 1.125rem;
-}
-
-.example {
-	max-width: 40rem;
-	margin: 0 auto 1.5rem;
-	padding: 1.25rem 1.5rem;
-	border-left: 4px solid var(--accent);
-	background: var(--surface);
-	text-align: left;
-}
-
-.pricing {
-	color: var(--muted);
 }
 
 @keyframes spin {
