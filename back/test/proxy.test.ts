@@ -1,0 +1,62 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer, request, type IncomingMessage, type OutgoingHttpHeaders, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { createBack } from '../src/server.ts';
+
+const SEEN: { req: IncomingMessage; body: string }[] = [];
+const API = createServer((req, res) => {
+	let body = '';
+	req.on('data', (chunk) => (body += chunk)).on('end', () => {
+		SEEN.push({ req, body });
+		res.writeHead(302, { Location: '/app/', 'Set-Cookie': ['a=1', 'b=2'] }).end();
+	});
+});
+
+function listen(server: Server): Promise<number> {
+	return new Promise((done) => server.listen(0, '127.0.0.1', () => done((server.address() as AddressInfo).port)));
+}
+
+function send(server: Server, path: string, headers: OutgoingHttpHeaders, body: Buffer): Promise<IncomingMessage> {
+	const { port } = server.address() as AddressInfo;
+	return new Promise((done) => request({ host: '127.0.0.1', port, path, method: 'POST', headers }, (res) => done(res.resume())).end(body));
+}
+
+let back: Server;
+before(async () => {
+	back = createBack('Test Name', new URL(`http://127.0.0.1:${await listen(API)}`));
+	await listen(back);
+});
+after(() => {
+	back.close();
+	API.close();
+});
+
+test('requests and responses pass through; forwarded headers are set by back', async () => {
+	SEEN.length = 0;
+	const res = await send(back, '/api/echo?x=1', { cookie: 's=1', 'x-forwarded-for': '6.6.6.6', 'x-forwarded-port': '1', forwarded: 'for=6.6.6.6', 'x-real-ip': '6.6.6.6', 'transfer-encoding': 'chunked' }, Buffer.from('hello'));
+	assert.equal(res.statusCode, 302);
+	assert.equal(res.headers.location, '/app/');
+	assert.deepEqual(res.headers['set-cookie'], ['a=1', 'b=2']);
+	assert.equal(res.headers['x-content-type-options'], 'nosniff');
+	const { req, body } = SEEN[0]!;
+	assert.deepEqual([req.method, req.url, body], ['POST', '/api/echo?x=1', 'hello']);
+	assert.deepEqual([req.headers.cookie, req.headers['content-length'], req.headers['transfer-encoding']], ['s=1', '5', undefined]);
+	assert.equal(req.headers['x-forwarded-for'], '127.0.0.1');
+	assert.deepEqual([req.headers['x-forwarded-port'], req.headers.forwarded, req.headers['x-real-ip']], [undefined, undefined, undefined]);
+});
+
+test('bodies over 1 MiB get 413 and never reach api', async () => {
+	SEEN.length = 0;
+	const body = Buffer.alloc(1024 * 1024 + 1);
+	assert.equal((await send(back, '/api/echo', { 'content-length': body.length }, body)).statusCode, 413);
+	assert.equal((await send(back, '/api/echo', { 'transfer-encoding': 'chunked' }, body)).statusCode, 413);
+	assert.equal(SEEN.length, 0);
+});
+
+test('unreachable api gives 502', async () => {
+	const down = createBack('Test Name', new URL('http://127.0.0.1:1'));
+	await listen(down);
+	assert.equal((await send(down, '/api/echo', {}, Buffer.alloc(0))).statusCode, 502);
+	down.close();
+});
