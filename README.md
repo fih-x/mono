@@ -15,4 +15,4 @@ npm run dev                 # provision + migrate, then database, api and back i
 
 KEYS_DIR must contain: `mysql-root-password.txt`, `mysql-migrate-password.txt`, `mysql-app-password.txt`, `database-token.txt`,
 `google-client-id.txt`, `google-client-secret.txt`,
-`creem-test-api-key.txt`, `creem-test-webhook-secret.txt`. `npm run dev` lists any that are missing.
+`creem-test-api-key.txt`, `creem-test-webhook-secret.txt`, `keenable-api-key.txt`, `anthropic-api-key.txt`. `npm run dev` lists any that are missing.

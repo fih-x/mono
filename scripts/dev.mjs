@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 
 const required = (name) => process.env[name] || (console.error(`${name} is required in .env`), process.exit(1));
 const KEYS = resolve(required('KEYS_DIR'));
-const KEY_FILES = ['mysql-root-password', 'mysql-migrate-password', 'mysql-app-password', 'database-token', 'google-client-id', 'google-client-secret', 'creem-test-api-key', 'creem-test-webhook-secret'];
+const KEY_FILES = ['mysql-root-password', 'mysql-migrate-password', 'mysql-app-password', 'database-token', 'google-client-id', 'google-client-secret', 'creem-test-api-key', 'creem-test-webhook-secret', 'keenable-api-key', 'anthropic-api-key'];
 const MISSING = KEY_FILES.filter((name) => !existsSync(`${KEYS}/${name}.txt`));
 if (MISSING.length > 0) {
 	console.error(`Missing in ${KEYS}: ${MISSING.map((name) => `${name}.txt`).join(', ')}`);
@@ -39,6 +39,7 @@ const SERVICES = {
 		API_HOST: '127.0.0.1', API_PORT: '3100', PUBLIC_ORIGIN: `http://localhost:${PORT}`, DATABASE_URL: 'http://127.0.0.1:3101', DATABASE_TOKEN_FILE: key('database-token'),
 		GOOGLE_CLIENT_ID_FILE: key('google-client-id'), GOOGLE_CLIENT_SECRET_FILE: key('google-client-secret'),
 		CREEM_API_BASE: 'https://test-api.creem.io', CREEM_API_KEY_FILE: key('creem-test-api-key'), CREEM_WEBHOOK_SECRET_FILE: key('creem-test-webhook-secret'),
+		KEENABLE_API_KEY_FILE: key('keenable-api-key'), ANTHROPIC_API_KEY_FILE: key('anthropic-api-key'), ANTHROPIC_MODEL: required('ANTHROPIC_MODEL'),
 	}],
 	back: ['back/src/main.ts', { PORT, API_URL: 'http://127.0.0.1:3100' }],
 };
