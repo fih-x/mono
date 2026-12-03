@@ -11,9 +11,9 @@ interface Turn {
 
 const BALANCE_POLL_MS = 2000;
 
-// Every visit starts a new conversation: the stored history is cleared before React mounts, so what Claude remembers matches the blank page.
-if (!(await api('DELETE', '/api/chat')).ok) throw new Error('Chat history could not be cleared');
-const OPENING_TURNS = await getJson<Turn[]>('/api/chat');
+const LOADED_TURNS = await getJson<Turn[]>('/api/chat');
+// The API returns the opening question first, so this is the turn that "Clear history" leaves behind.
+const OPENING_TURNS = LOADED_TURNS.slice(0, 1);
 // Polled outside React so the balance moves live through each reply's hold and refund; components read it with useSyncExternalStore.
 const BALANCE = { value: (await getJson<{ balance: string }>('/api/credits/balance')).balance, listeners: new Set<() => void>() };
 setInterval(async () => {
@@ -28,7 +28,7 @@ function subscribe(listener: () => void) {
 
 function ChatPage() {
 	const balance = useSyncExternalStore(subscribe, () => BALANCE.value);
-	const [turns, setTurns] = useState<Turn[]>(OPENING_TURNS);
+	const [turns, setTurns] = useState<Turn[]>(LOADED_TURNS);
 	const [draft, setDraft] = useState('');
 	const [pending, setPending] = useState(false);
 	const [notice, setNotice] = useState<string>();
