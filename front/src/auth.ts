@@ -5,8 +5,12 @@ function base64url(bytes: Uint8Array): string {
 	return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
+// The globe page mints its own token, since its document alone allows the map tile host; every other page signs in
+// through the account page.
+const GLOBE_PATH = '/app/globe';
+
 function redirectUri(): string {
-	return `${location.origin}/app/callback`;
+	return `${location.origin}${location.pathname === GLOBE_PATH ? GLOBE_PATH : '/app/callback'}`;
 }
 
 export async function challengeFor(verifier: string): Promise<string> {
@@ -28,7 +32,7 @@ export async function exchange(): Promise<string> {
 	const params = new URLSearchParams(location.search);
 	const { verifier, state, returnTo, hash } = JSON.parse(sessionStorage.getItem(PKCE_KEY)!);
 	sessionStorage.removeItem(PKCE_KEY);
-	history.replaceState(null, '', `${returnTo}${hash}`);
+	history.replaceState(null, '', location.pathname === GLOBE_PATH ? GLOBE_PATH : `${returnTo}${hash}`);
 	if (params.get('state') !== state || !params.has('code')) throw new Error('OAuth callback rejected');
 	const res = await fetch('/api/oauth/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code: params.get('code')!, redirect_uri: redirectUri(), client_id: CLIENT_ID, code_verifier: verifier }) });
 	if (!res.ok) throw new Error(`Token request failed: ${res.status}`);
