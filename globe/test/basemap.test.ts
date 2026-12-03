@@ -33,3 +33,25 @@ test('a tile that leaves and comes back while loading is fetched, uploaded and c
 	await tick();
 	assert.deepEqual([tiles.length, layer.cache.entries.size, layer.pending.size, buffers], [3, 2, 0, 4]);
 });
+
+test('a failed tile waits 10 s before it is fetched again', async () => {
+	let [fetches, clock] = [0, 0];
+	Object.assign(globalThis, { fetch: async (url: string) => (url.endsWith('/planet') ? Response.json({ tiles: ['https://t/{z}/{x}/{y}'] }) : (fetches++, new Response(null, { status: 503 }))) });
+	const realNow = Date.now;
+	Date.now = () => clock;
+	const layer = new BaseMapLayer();
+	const want = () => stream(layer.retryable(new Set(['1/0/0'])), layer.cache, layer.pending, (key, signal) => layer.load(key, signal));
+	const tick = () => new Promise((done) => setTimeout(done, 5));
+	want();
+	await tick();
+	want();
+	clock = 9_999;
+	want();
+	await tick();
+	assert.equal(fetches, 1);
+	clock = 10_000;
+	want();
+	await tick();
+	Date.now = realNow;
+	assert.equal(fetches, 2);
+});

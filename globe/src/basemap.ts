@@ -6,6 +6,8 @@ import { stream, TileCache } from './tiles.ts';
 
 // OpenStreetMap vector tiles (OpenMapTiles schema) from OpenFreeMap; its TileJSON names the current planet build.
 const TILEJSON = 'https://tiles.openfreemap.org/planet';
+// A tile whose fetch failed waits this long before it is asked for again; a tile that merely left the view does not wait.
+const RETRY_MS = 10_000;
 
 // Each segment is a screen-space quad of its style's width, with a soft 1 px edge and a slight per-segment wobble.
 const LINES_WGSL = /* wgsl */ `${FRAME_WGSL}
@@ -35,6 +37,7 @@ export class BaseMapLayer implements Layer {
 	readonly template: Promise<string> = fetch(TILEJSON).then(async (response) => (await response.json()).tiles[0]);
 	readonly cache = new TileCache<GpuTile>(256, (tile) => (tile.segments.destroy(), tile.offset.destroy()));
 	readonly pending = new Map<string, AbortController>();
+	readonly failed = new Map<string, number>();
 	gpu!: Gpu;
 	pipeline!: GPURenderPipeline;
 	group!: GPUBindGroup;
@@ -56,7 +59,7 @@ export class BaseMapLayer implements Layer {
 	}
 
 	draw(pass: GPURenderPassEncoder, frame: Frame): void {
-		const wanted = visibleTiles(frame.camera, frame.zoom);
+		const wanted = this.retryable(visibleTiles(frame.camera, frame.zoom));
 		stream(wanted, this.cache, this.pending, (key, signal) => this.load(key, signal));
 		pass.setPipeline(this.pipeline);
 		pass.setBindGroup(0, this.group);
@@ -71,7 +74,13 @@ export class BaseMapLayer implements Layer {
 		}
 	}
 
-	// A failed or aborted fetch only ends the tile's wait: the next frame asks for it again while it is still visible.
+	// The given tiles minus those still waiting after a failed fetch.
+	retryable(keys: Set<string>): Set<string> {
+		const now = Date.now();
+		return new Set([...keys].filter((key) => (this.failed.get(key) ?? 0) <= now));
+	}
+
+	// A failed fetch ends the tile's wait and holds the tile back for RETRY_MS; an aborted one leaves no trace.
 	load(key: string, signal: AbortSignal): void {
 		const [z, x, y] = key.split('/').map(Number) as [number, number, number];
 		this.template
@@ -88,7 +97,10 @@ export class BaseMapLayer implements Layer {
 				const group = device.createBindGroup({ layout: this.pipeline.getBindGroupLayout(1), entries: [{ binding: 0, resource: { buffer: offset } }] });
 				this.cache.set(key, { center, segments: buffer, count: segments.length / 7, offset, group });
 			})
-			.then(() => signal.aborted || this.pending.delete(key), () => signal.aborted || this.pending.delete(key));
+			.then(
+				() => signal.aborted || (this.pending.delete(key), this.failed.delete(key)),
+				() => signal.aborted || (this.pending.delete(key), this.failed.set(key, Date.now() + RETRY_MS)),
+			);
 	}
 
 	detach(): void {
