@@ -1,5 +1,6 @@
 import { BaseMapLayer } from 'globe/src/basemap.ts';
 import type { Camera } from 'globe/src/geometry.ts';
+import { HillshadeLayer } from 'globe/src/hillshade.ts';
 import { createRenderer } from 'globe/src/renderer.ts';
 import { useCallback, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -14,6 +15,7 @@ const [GLOBE, BACKGROUND] = [[0.97, 0.97, 0.97, 1], [1, 1, 1, 1]];
 async function start(canvas: HTMLCanvasElement): Promise<boolean> {
 	const renderer = await createRenderer(canvas, GLOBE!, BACKGROUND!);
 	if (renderer === undefined) return false;
+	renderer.add(new HillshadeLayer());
 	renderer.add(new BaseMapLayer());
 	const camera: Camera = { lon: 10, lat: 45, altitude: 2, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 };
 	canvas.addEventListener('pointermove', (event) => {
