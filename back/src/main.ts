@@ -1,3 +1,3 @@
 import { createBack } from './server.ts';
 
-createBack().listen(Number(process.env.PORT));
+createBack(process.env.PRODUCT_NAME ?? 'fih').listen(Number(process.env.PORT));

@@ -4,7 +4,7 @@ import { request, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createBack } from '../src/server.ts';
 
-const SERVER = createBack();
+const SERVER = createBack('Test Name');
 before(() => new Promise<void>((done) => SERVER.listen(0, '127.0.0.1', done)));
 after(() => SERVER.close());
 
@@ -37,4 +37,11 @@ test('security headers are on every response', async () => {
 test('static serving allows only GET and HEAD', async () => {
 	assert.equal((await send('/', 'HEAD')).statusCode, 200);
 	assert.equal((await send('/', 'POST')).statusCode, 405);
+});
+
+test('html pages carry the configured product name', async () => {
+	const { port } = SERVER.address() as AddressInfo;
+	const body = await (await fetch(`http://127.0.0.1:${port}/`)).text();
+	assert.ok(body.includes('<title>Test Name</title>'));
+	assert.ok(!body.includes('{{PRODUCT_NAME}}'));
 });
