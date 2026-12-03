@@ -9,7 +9,7 @@ const CLIENT_ID = 'front';
 const CODE_SECONDS = 60;
 const TOKEN_SECONDS = 60 * 60;
 const PARAM = { type: 'string', maxLength: 512 };
-const AUTHORIZE_QUERY = {
+export const AUTHORIZE_QUERY = {
 	type: 'object',
 	properties: { response_type: PARAM, client_id: PARAM, redirect_uri: PARAM, code_challenge: PARAM, code_challenge_method: PARAM, state: { ...PARAM, minLength: 1 }, prompt: PARAM },
 };

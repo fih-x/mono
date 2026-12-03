@@ -8,7 +8,7 @@ const GOOGLE_USERINFO = 'https://openidconnect.googleapis.com/v1/userinfo';
 
 // Runs a Google start, then the provider redirect back to `callbackProvider`'s callback with the given state (or `query`).
 // The identity lookup answers `identities`; the account+identity insert answers `insert`; sessions are kept and read back.
-async function signup(insert: Outcome, state?: string, callbackProvider = 'google', query?: string, identities: Row[] = []) {
+async function signup(insert: Outcome, state?: string, callbackProvider = 'google', query?: string, identities: Row[] = [], startQuery = '') {
 	const statements: Statement[] = [];
 	const sessions = new Map<unknown, Row>();
 	const lines: string[] = [];
@@ -22,7 +22,7 @@ async function signup(insert: Outcome, state?: string, callbackProvider = 'googl
 	};
 	mock.method(globalThis, 'fetch', async (url: string) => Response.json(url === GOOGLE_USERINFO ? { sub: 'g1', email: 'a@x.test', email_verified: true } : { access_token: 'provider-token' }));
 	const app = buildApp(TEST_CONFIG, db, { write: (line) => lines.push(line) });
-	const start = await app.inject({ url: '/api/auth/oauth/google/start' });
+	const start = await app.inject({ url: `/api/auth/oauth/google/start${startQuery}` });
 	const flow = String(start.headers['set-cookie']).split(';')[0] ?? '';
 	const flowState = state ?? new URL(String(start.headers.location)).searchParams.get('state');
 	const callback = await app.inject({ url: `/api/auth/oauth/${callbackProvider}/callback?${query ?? `code=CODE_SENTINEL&state=${flowState}`}`, headers: { cookie: flow } });
@@ -46,7 +46,7 @@ test('a provider error callback clears the flow cookie and goes to sign-in', asy
 
 test('an unknown identity signs up: account, identity and a session, then /app/; nothing secret is logged', async () => {
 	const { start, callback, statements, log } = await signup(CREATED);
-	assert.match(String(start.headers['set-cookie']), /^__Host-oauth=google\.[\w-]{43}\.[\w-]{43}; Max-Age=600; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
+	assert.match(String(start.headers['set-cookie']), /^__Host-oauth=google\.[\w-]{43}\.[\w-]{43}\.; Max-Age=600; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
 	assert.equal(callback.headers.location, '/app/');
 	assert.deepEqual(statements.map((statement) => statement.params.slice(1)), [['g1'], [], ['g1'], ['7']]);
 	assert.match(String(callback.headers['set-cookie']), /__Host-session=[\w-]{43}; Max-Age=604800;/);
@@ -67,6 +67,22 @@ test('after a provider login, authorize issues a code for the account', async ()
 	const location = new URL(String((await app.inject({ url: `/api/oauth/authorize?${query}`, headers: { cookie } })).headers.location));
 	assert.equal(`${location.origin}${location.pathname}`, `${TEST_CONFIG.publicOrigin}/app/callback`);
 	assert.match(String(location.searchParams.get('code')), /^[\w-]{43}$/);
+});
+
+test('signing in from a page returns there: the interrupted authorize request rides in the flow cookie, then authorize runs again', async () => {
+	for (const page of ['/app/region', '/app/globe']) {
+		const request = new URLSearchParams({ response_type: 'code', client_id: 'front', redirect_uri: `${TEST_CONFIG.publicOrigin}${page}`, code_challenge: 'c'.repeat(43), code_challenge_method: 'S256', state: 's1' });
+		const { app, callback } = await signup(CREATED, undefined, 'google', undefined, [{ account_id: '7' }], `?${request}&prompt=login&next=https://evil.test`);
+		assert.equal(callback.headers.location, `/api/oauth/authorize?${request}`);
+		const cookie = String(callback.headers['set-cookie']).match(/__Host-session=[\w-]{43}/)?.[0] ?? '';
+		const location = new URL(String((await app.inject({ url: String(callback.headers.location), headers: { cookie } })).headers.location));
+		assert.deepEqual([`${location.origin}${location.pathname}`, location.searchParams.get('state')], [`${TEST_CONFIG.publicOrigin}${page}`, 's1']);
+		assert.match(String(location.searchParams.get('code')), /^[\w-]{43}$/);
+		mock.restoreAll();
+	}
+	const { callback } = await signup(CREATED, undefined, 'google', undefined, [{ account_id: '7' }], `?state=${'s'.repeat(512)}&code_challenge=${'c'.repeat(512)}&redirect_uri=${'r'.repeat(512)}`);
+	assert.equal(callback.headers.location, '/app/');
+	mock.restoreAll();
 });
 
 test('an email already used by another identity is sent to sign-in without a session', async () => {
