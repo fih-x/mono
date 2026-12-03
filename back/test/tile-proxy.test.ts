@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createBack } from '../src/server.ts';
-import { createTileProxy } from '../src/tile-proxy.ts';
+import { createTileProxy, MAX_TILE_BYTES } from '../src/tile-proxy.ts';
 
 const layer = (name: string) => [0x1a, name.length + 4, 0x0a, name.length, ...Buffer.from(name), 0x28, 1];
 const TILE = Uint8Array.from([...layer('place'), ...layer('water')]);
@@ -98,5 +98,21 @@ test('terrain PNGs pass through unchanged with nothing from the client; outside 
 	assert.equal((await request('/globe/terrain/1/1/1.png')).status, 502);
 	const terrarium = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
 	assert.deepEqual(calls.map(([url, init]) => [url, Object.keys(init as object)]), [[`${terrarium}/3/7/2.png`, ['signal']], [`${terrarium}/1/1/1.png`, ['signal']]]);
+	server.close();
+});
+
+test('an upstream body past the size cap is cut off mid-download with 502, and the next tile is served', async () => {
+	let pulled = 0;
+	const chunk = new Uint8Array(64 * 1024);
+	// 200 MB, produced only as fast as it is read.
+	const huge = () => new ReadableStream({ pull(controller) { pulled < 200e6 ? controller.enqueue(chunk) : controller.close(); pulled += chunk.length; } });
+	mock.method(globalThis, 'fetch', async (url: string) => (url.endsWith('/planet') ? Response.json({ tiles: ['https://tiles.openfreemap.org/planet/b/{z}/{x}/{y}.pbf'] }) : url.includes('/14/0/') ? new Response(huge()) : new Response(TILE)));
+	const { server, request } = await serve(1 << 20);
+	assert.equal((await request('/globe/tiles/14/0/0.pbf')).status, 502);
+	assert.ok(pulled <= MAX_TILE_BYTES + 3 * chunk.length, `read ${pulled} bytes`);
+	assert.deepEqual((await request('/globe/terrain/14/0/0.png')).status, 502);
+	const next = await request('/globe/tiles/3/7/2.pbf');
+	assert.deepEqual([next.status, [...new Uint8Array(await next.arrayBuffer())]], [200, layer('water')]);
+	mock.restoreAll();
 	server.close();
 });
