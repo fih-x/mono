@@ -8,6 +8,7 @@ interface Account {
 	name: string | null;
 	createdAt: string;
 	identities: { provider: string; createdAt: string }[];
+	passkeys: { id: string; createdAt: string; lastUsedAt: string | null }[];
 }
 
 SESSION.token = await exchange();
@@ -20,6 +21,20 @@ for (const identity of account.identities) {
 	const item = document.createElement('li');
 	item.textContent = `${identity.provider}, linked ${new Date(identity.createdAt).toLocaleDateString()}`;
 	document.querySelector('#identities')!.append(item);
+}
+for (const passkey of account.passkeys) {
+	const item = document.createElement('li');
+	item.textContent = `Created ${new Date(passkey.createdAt).toLocaleDateString()}, last used ${passkey.lastUsedAt === null ? 'never' : new Date(passkey.lastUsedAt).toLocaleDateString()} `;
+	const remove = document.createElement('button');
+	remove.textContent = 'Remove';
+	remove.addEventListener('click', async () => {
+		if (!confirm('Remove this passkey?')) return;
+		const res = await api('DELETE', `/api/account/passkeys/${encodeURIComponent(passkey.id)}`);
+		if (res.status === 204) item.remove();
+		if (res.status === 409) item.append(' Your last passkey cannot be removed.');
+	});
+	item.append(remove);
+	document.querySelector('#passkeys')!.append(item);
 }
 const nameInput = document.querySelector<HTMLInputElement>('#edit input')!;
 nameInput.value = account.name ?? '';
