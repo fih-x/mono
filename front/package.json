@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "mkdir -p dist && cp src/*.html src/*.css dist/",
+    "build": "tsc -p tsconfig.build.json && cp src/*.html src/*.css dist/",
     "test": "node --import tsx --test test/*.test.ts",
     "typecheck": "tsc -p ."
   }

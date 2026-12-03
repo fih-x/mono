@@ -10,3 +10,9 @@ test('html has no inline script, style or event handlers', () => {
 		assert.doesNotMatch(readFileSync(resolve(SRC, name), 'utf8'), /<script(?![^>]*\ssrc=)|<style|\sstyle=|\son\w+=/i, name);
 	}
 });
+
+test('scripts never write HTML strings into the DOM', () => {
+	for (const name of readdirSync(SRC).filter((name) => name.endsWith('.ts'))) {
+		assert.doesNotMatch(readFileSync(resolve(SRC, name), 'utf8'), /innerHTML|outerHTML|insertAdjacentHTML|document\.write/, name);
+	}
+});
