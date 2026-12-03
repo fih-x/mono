@@ -22,12 +22,12 @@ const PORT = required('PORT');
 const COLORS = [36, 35, 33, 32, 34];
 const key = (name) => `${KEYS}/${name}.txt`;
 const MYSQL = { MYSQL_HOST: '127.0.0.1', MYSQL_PORT: required('MYSQL_PORT'), MYSQL_DATABASE: 'mono', MYSQL_PUBLIC_KEY_FILE: resolve('.dev/mysql-public-key.pem') };
-const inMysql = (...args) => spawnSync('docker', ['compose', 'exec', '-T', 'mysql', ...args], { encoding: 'utf8' });
+const inMysql = (...args) => spawnSync('docker', ['compose', '-f', 'compose.dev.yml', 'exec', '-T', 'mysql', ...args], { encoding: 'utf8' });
 const pnpm = (workspace, script, env) => spawnSync('pnpm', ['--filter', workspace, '--silent', 'run', script], { stdio: 'inherit', env: { ...process.env, ...MYSQL, ...env } }).status === 0 || process.exit(1);
 
 // Start MySQL (published on 127.0.0.1:MYSQL_PORT) and wait until healthy, then pin its RSA public key, which database/ needs for
 // password auth without TLS. Ctrl-C stops the node services; MySQL keeps running.
-spawnSync('docker', ['compose', '-f', 'docker-compose.yml', '-f', 'compose.dev.yml', 'up', '-d', '--wait', 'mysql'], { stdio: 'inherit' }).status === 0 || process.exit(1);
+spawnSync('docker', ['compose', '-f', 'compose.dev.yml', 'up', '-d', '--wait', 'mysql'], { stdio: 'inherit' }).status === 0 || process.exit(1);
 mkdirSync('.dev', { recursive: true });
 writeFileSync(MYSQL.MYSQL_PUBLIC_KEY_FILE, inMysql('cat', '/var/lib/mysql/public_key.pem').stdout);
 pnpm('database', 'provision', { MYSQL_USER: 'root', MYSQL_PASSWORD_FILE: key('mysql-root-password'), MYSQL_MIGRATE_PASSWORD_FILE: key('mysql-migrate-password'), MYSQL_APP_PASSWORD_FILE: key('mysql-app-password') });
