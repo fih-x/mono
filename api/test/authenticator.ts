@@ -1,4 +1,4 @@
-import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 
 type Cbor = number | string | Uint8Array | Map<number | string, Cbor>;
 
@@ -18,15 +18,22 @@ export function softAuthenticator(origin: string) {
 	const { x, y } = publicKey.export({ format: 'jwk' });
 	const rawId = randomBytes(16);
 	const id = rawId.toString('base64url');
+	let counter = 0;
 	const clientData = (type: string, challenge: string) => Buffer.from(JSON.stringify({ type, challenge, origin, crossOrigin: false })).toString('base64url');
 	return {
 		id,
-		privateKey,
 		register(challenge: string, flags = 0x45) {
 			const coseKey = cbor(new Map<number, Cbor>([[1, 2], [3, -7], [-1, 1], [-2, Buffer.from(String(x), 'base64url')], [-3, Buffer.from(String(y), 'base64url')]]));
 			const authData = Buffer.concat([rpIdHash, Buffer.from([flags, 0, 0, 0, 0]), Buffer.alloc(16), Buffer.from([0, rawId.length]), rawId, coseKey]);
 			const attestationObject = cbor(new Map<string, Cbor>([['fmt', 'none'], ['attStmt', new Map()], ['authData', authData]]));
 			return { id, rawId: id, type: 'public-key', clientExtensionResults: {}, response: { clientDataJSON: clientData('webauthn.create', challenge), attestationObject: attestationObject.toString('base64url') } };
+		},
+		// Asserts with this key for `credentialId` (default: its own), counting up like a real authenticator; flags default to present + verified.
+		authenticate(challenge: string, credentialId = id, flags = 0x05) {
+			const authenticatorData = Buffer.concat([rpIdHash, Buffer.from([flags, 0, 0, 0, ++counter])]);
+			const clientDataJSON = clientData('webauthn.get', challenge);
+			const signature = sign('sha256', Buffer.concat([authenticatorData, createHash('sha256').update(Buffer.from(clientDataJSON, 'base64url')).digest()]), privateKey);
+			return { id: credentialId, rawId: credentialId, type: 'public-key', clientExtensionResults: {}, response: { clientDataJSON, authenticatorData: authenticatorData.toString('base64url'), signature: signature.toString('base64url') } };
 		},
 	};
 }

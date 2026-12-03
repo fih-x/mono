@@ -1,8 +1,15 @@
 import rateLimit from '@fastify/rate-limit';
-import { generateRegistrationOptions, verifyRegistrationResponse, type RegistrationResponseJSON } from '@simplewebauthn/server';
+import {
+	generateAuthenticationOptions,
+	generateRegistrationOptions,
+	verifyAuthenticationResponse,
+	verifyRegistrationResponse,
+	type AuthenticationResponseJSON,
+	type RegistrationResponseJSON,
+} from '@simplewebauthn/server';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { selectRows, type Db } from './db.ts';
-import { readSession, sameOrigin } from './session.ts';
+import { readSession, sameOrigin, startSession } from './session.ts';
 
 const CHALLENGE_SECONDS = 5 * 60;
 const FRESH_MS = 10 * 60 * 1000;
@@ -12,6 +19,7 @@ const RESPONSE_BODY = {
 	properties: { response: { type: 'object', properties: { response: { type: 'object', properties: { clientDataJSON: { type: 'string', pattern: '^[\\w-]{1,4096}$' } }, required: ['clientDataJSON'] } }, required: ['response'] } },
 	required: ['response'],
 };
+const SIGN_IN_BODY = { ...RESPONSE_BODY, properties: { ...RESPONSE_BODY.properties, authorize: { type: 'string', minLength: 1, maxLength: 4096 } }, required: ['response', 'authorize'] };
 
 // A session created in the last 10 minutes: adding a passkey needs a recent real authentication.
 async function freshSession(db: Db, request: FastifyRequest) {
@@ -72,6 +80,28 @@ export function passkeyRoutes(app: FastifyInstance, publicOrigin: string, db: Db
 			}]);
 			if (!outcome.ok) throw new Error(`passkey insert rejected: ${outcome.code}`);
 			return reply.code(204).send();
+		});
+
+		scope.post('/api/auth/passkeys/sign-in/options', guard, async () => {
+			const options = await generateAuthenticationOptions({ rpID, userVerification: 'required' });
+			const outcome = await db([{ sql: `INSERT INTO webauthn_challenges (challenge, account_id, expires_at) VALUES (?, NULL, NOW() + INTERVAL ${CHALLENGE_SECONDS} SECOND)`, params: [options.challenge] }]);
+			if (!outcome.ok) throw new Error(`challenge insert rejected: ${outcome.code}`);
+			return options;
+		});
+
+		// Signs in with a passkey and sends the browser back to the OAuth authorization request it came from.
+		scope.post<{ Body: { response: AuthenticationResponseJSON; authorize: string } }>('/api/auth/passkeys/sign-in/verify', { ...guard, schema: { body: SIGN_IN_BODY } }, async (request, reply) => {
+			const { response, authorize } = request.body;
+			const challenge = await consumeChallenge(db, response.response.clientDataJSON, null);
+			const [passkey] = challenge === null ? [] : await selectRows(db, 'SELECT account_id, public_key, counter FROM passkeys WHERE credential_id = ?', [String(response.id)]);
+			if (challenge === null || passkey === undefined) return reply.code(400).send({ error: 'invalid_passkey' });
+			const credential = { id: String(response.id), publicKey: Buffer.from(String(passkey.public_key), 'base64url'), counter: Number(passkey.counter) };
+			const { verified, authenticationInfo } = await verifyAuthenticationResponse({ response, expectedChallenge: challenge, expectedOrigin: publicOrigin, expectedRPID: rpID, credential, requireUserVerification: true });
+			if (!verified) return reply.code(400).send({ error: 'invalid_passkey' });
+			const outcome = await db([{ sql: 'UPDATE passkeys SET counter = ?, last_used_at = NOW() WHERE credential_id = ?', params: [authenticationInfo.newCounter, credential.id] }]);
+			if (!outcome.ok) throw new Error(`passkey update rejected: ${outcome.code}`);
+			await startSession(db, reply, String(passkey.account_id));
+			return { redirect: `/api/oauth/authorize?${new URLSearchParams(authorize)}` };
 		});
 	});
 }

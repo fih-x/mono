@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildApp } from '../src/app.ts';
-import type { Db, Statement } from '../src/db.ts';
+import type { Db, Param, Statement } from '../src/db.ts';
 import { softAuthenticator } from './authenticator.ts';
 import { TEST_CONFIG } from './helpers.ts';
 
@@ -15,6 +15,7 @@ function passkeyApp(sessionCreated: string) {
 	const session = { account: '7' };
 	const clock = { seconds: 0 };
 	const challenges = new Map<unknown, { account: unknown; expires: number }>();
+	const passkeys = new Map<unknown, Record<string, Param>>();
 	const lines: string[] = [];
 	const db: Db = async (batch) => {
 		statements.push(...batch);
@@ -25,12 +26,15 @@ function passkeyApp(sessionCreated: string) {
 			&& (!sql.includes('account_id <=> ?') || challenge.account === params[1])
 			&& (!sql.includes('expires_at > NOW()') || challenge.expires > clock.seconds)
 			&& challenges.delete(params[0]);
-		const rows = sql.includes('FROM sessions') ? [{ account_id: session.account, created_at: sessionCreated }] : sql.includes('FROM accounts') ? [{ email: 'a@x.test' }] : [];
+		if (sql.startsWith('INSERT INTO passkeys')) passkeys.set(params[0], { account_id: params[1] ?? null, public_key: params[2] ?? null, counter: params[3] ?? null });
+		if (sql.startsWith('UPDATE passkeys')) Object.assign(passkeys.get(params[1]) ?? {}, { counter: params[0] });
+		const passkey = sql.includes('FROM passkeys WHERE credential_id') ? passkeys.get(params[0]) : undefined;
+		const rows = sql.includes('FROM sessions') ? [{ account_id: session.account, created_at: sessionCreated }] : sql.includes('FROM accounts') ? [{ email: 'a@x.test' }] : passkey ? [passkey] : [];
 		return { ok: true, results: [{ rows, affectedRows: consumed || sql.startsWith('INSERT') ? 1 : 0 }] };
 	};
 	const app = buildApp(TEST_CONFIG, db, { write: (line) => lines.push(line) });
 	const post = (url: string, payload: object = {}) => app.inject({ method: 'POST', url, headers: HEADERS, payload });
-	return { post, statements, lines, session, clock };
+	return { post, statements, lines, session, clock, passkeys };
 }
 
 test('registration options require user verification and bind the challenge to the session account', async () => {
@@ -76,4 +80,34 @@ test('a registration challenge verifies only for its account and only for 5 minu
 	const late = authenticator.register((await post('/api/auth/passkeys/register/options')).json().challenge);
 	clock.seconds += 5 * 60;
 	assert.equal((await post('/api/auth/passkeys/register/verify', { response: late })).statusCode, 400);
+});
+
+test('a registered passkey signs in once per challenge with user verification and returns to the authorization request', async () => {
+	const { post, statements, lines, passkeys } = passkeyApp(NOW());
+	const authenticator = softAuthenticator(TEST_CONFIG.publicOrigin);
+	await post('/api/auth/passkeys/register/verify', { response: authenticator.register((await post('/api/auth/passkeys/register/options')).json().challenge) });
+	const response = authenticator.authenticate((await post('/api/auth/passkeys/sign-in/options')).json().challenge);
+	const signIn = await post('/api/auth/passkeys/sign-in/verify', { response, authorize: 'client_id=mono-front&state=a/b?c' });
+	assert.deepEqual(signIn.json(), { redirect: '/api/oauth/authorize?client_id=mono-front&state=a%2Fb%3Fc' });
+	assert.match(String(signIn.headers['set-cookie']), /^__Host-mono_session=/);
+	assert.ok(statements.some((statement) => statement.sql.startsWith('INSERT INTO sessions') && statement.params[1] === '7'));
+	assert.equal(passkeys.get(authenticator.id)?.counter, 1);
+	assert.equal((await post('/api/auth/passkeys/sign-in/verify', { response, authorize: 'x=1' })).statusCode, 400);
+	// Another key claiming this credential, with a higher counter so only its signature can fail.
+	const other = softAuthenticator(TEST_CONFIG.publicOrigin);
+	other.authenticate('');
+	const impostor = other.authenticate((await post('/api/auth/passkeys/sign-in/options')).json().challenge, authenticator.id);
+	const refused = await post('/api/auth/passkeys/sign-in/verify', { response: impostor, authorize: 'x=1' });
+	assert.deepEqual([refused.statusCode, refused.headers['set-cookie']], [400, undefined]);
+	const unverified = authenticator.authenticate((await post('/api/auth/passkeys/sign-in/options')).json().challenge, authenticator.id, 0x01);
+	assert.equal((await post('/api/auth/passkeys/sign-in/verify', { response: unverified, authorize: 'x=1' })).statusCode, 500);
+	assert.ok(!lines.join('').includes(authenticator.id));
+});
+
+test('a registration challenge cannot be used to sign in', async () => {
+	const { post } = passkeyApp(NOW());
+	const authenticator = softAuthenticator(TEST_CONFIG.publicOrigin);
+	await post('/api/auth/passkeys/register/verify', { response: authenticator.register((await post('/api/auth/passkeys/register/options')).json().challenge) });
+	const registrationChallenge = (await post('/api/auth/passkeys/register/options')).json().challenge;
+	assert.equal((await post('/api/auth/passkeys/sign-in/verify', { response: authenticator.authenticate(registrationChallenge), authorize: 'x=1' })).statusCode, 400);
 });
