@@ -46,3 +46,10 @@ test('the view is centred under the camera, east is right, north is up, and dept
 	assert.ok(east[0]! > 0.05 && Math.abs(east[1]!) < Math.abs(east[0]!), `east ${east.join(' ')}`);
 	assert.ok(north[1]! > 0.05 && Math.abs(north[0]!) < 1e-6, `north ${north.join(' ')}`);
 });
+
+test('segments along or beyond the tile edge are left out, segments into the tile stay', () => {
+	const ring = [0, 0, 4096, 0, 4096, 4096, 0, 4096, 0, 0];
+	const lines = [ring, [-64, -64, 4160, -64], [100, 100, 4160, 200], [100, 100, 200, 300]];
+	const { segments } = tileSegments(3, 4, 2, new Map([['water', { extent: 4096, features: [{ type: 3, properties: {}, lines }] }]]), () => 0);
+	assert.equal(segments.length / 7, 2);
+});

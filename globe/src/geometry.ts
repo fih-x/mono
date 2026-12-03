@@ -52,7 +52,12 @@ export function tileSegments(z: number, x: number, y: number, layers: Map<string
 		for (const line of feature.lines) {
 			const points = [];
 			for (let at = 0; at < line.length; at += 2) points.push(add(toSphere(...lonLatOf(z, x + line[at]! / layer.extent, y + line[at + 1]! / layer.extent)), scale(center, -1)));
-			for (let at = 1; at < points.length; at++) values.push(...points[at - 1]!, ...points[at]!, index);
+			// Polygons are clipped at the tile edge (plus buffer): segments running along or beyond it are not real outlines.
+			const outside = (a: number, b: number) => (a <= 0 && b <= 0) || (a >= layer.extent && b >= layer.extent);
+			for (let at = 1; at < points.length; at++) {
+				const [x0, y0, x1, y1] = line.slice(2 * at - 2, 2 * at + 2) as [number, number, number, number];
+				if (!outside(x0, x1) && !outside(y0, y1)) values.push(...points[at - 1]!, ...points[at]!, index);
+			}
 		}
 	}
 	return { center, segments: new Float32Array(values) };
