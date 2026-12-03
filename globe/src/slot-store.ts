@@ -9,14 +9,11 @@ export class SlotStore {
 	private from = Infinity;
 	private to = -1;
 	private grown = true;
+	count = 0;
 
 	constructor(stride: number, capacity: number) {
 		this.stride = stride;
 		this.data = new Float32Array(stride * capacity);
-	}
-
-	get count() {
-		return this.ids.length;
 	}
 
 	set(id: string, record: number[]) {
@@ -30,7 +27,7 @@ export class SlotStore {
 				this.grown = true;
 			}
 			this.slots.set(id, slot);
-			this.ids.push(id);
+			this.count = this.ids.push(id);
 		}
 		this.data.set(record, slot * this.stride);
 		this.mark(slot);
@@ -40,6 +37,7 @@ export class SlotStore {
 		const slot = this.slots.get(id);
 		if (slot === undefined) return;
 		const last = this.ids.pop()!;
+		this.count = this.ids.length;
 		this.slots.delete(id);
 		if (slot === this.ids.length) return;
 		this.data.copyWithin(slot * this.stride, this.ids.length * this.stride, (this.ids.length + 1) * this.stride);
