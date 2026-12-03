@@ -5,7 +5,7 @@ import { authorize, challengeFor, exchange } from '../src/auth.ts';
 const STORE = new Map<string, string>();
 const LOCAL = new Map<string, string>();
 const REQUESTS: { url: string; body: URLSearchParams }[] = [];
-const PAGE = { origin: 'http://localhost:8020', pathname: '/app/', search: '', assigned: '', replaced: '' };
+const PAGE = { origin: 'http://localhost:8020', pathname: '/app/', search: '', hash: '', assigned: '', replaced: '' };
 
 beforeEach(() => {
 	STORE.clear();
@@ -13,7 +13,7 @@ beforeEach(() => {
 	REQUESTS.length = 0;
 	PAGE.pathname = '/app/';
 	Object.assign(globalThis, {
-		location: { origin: PAGE.origin, get pathname() { return PAGE.pathname; }, get search() { return PAGE.search; }, assign: (url: string) => (PAGE.assigned = url) },
+		location: { origin: PAGE.origin, get pathname() { return PAGE.pathname; }, get search() { return PAGE.search; }, get hash() { return PAGE.hash; }, assign: (url: string) => (PAGE.assigned = url) },
 		sessionStorage: { getItem: (key: string) => STORE.get(key) ?? null, setItem: (key: string, value: string) => STORE.set(key, value), removeItem: (key: string) => STORE.delete(key) },
 		localStorage: { setItem: (key: string, value: string) => LOCAL.set(key, value) },
 		history: { replaceState: (_state: unknown, _title: string, url: string) => (PAGE.replaced = url) },
@@ -63,4 +63,14 @@ test('the region page signs in with itself as redirect URI and returns to its re
 	await exchange();
 	assert.equal(REQUESTS[0]!.body.get('redirect_uri'), 'http://localhost:8020/app/region');
 	assert.equal(PAGE.replaced, '/app/region?region=Bern');
+});
+
+test('the view hash survives the authorize round trip', async () => {
+	PAGE.pathname = '/app/';
+	PAGE.hash = '#search';
+	await authorize();
+	PAGE.hash = '';
+	PAGE.search = `?code=c&state=${new URL(PAGE.assigned, PAGE.origin).searchParams.get('state')}`;
+	await exchange();
+	assert.equal(PAGE.replaced, '/app/#search');
 });
