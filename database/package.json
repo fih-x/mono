@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "node --import tsx src/main.ts",
     "provision": "node --import tsx src/run-provision.ts",
     "migrate": "node --import tsx src/run-migrate.ts",
     "test": "node --import tsx --test test/*.test.ts",
