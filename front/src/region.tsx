@@ -3,7 +3,7 @@ import { Input } from '@base-ui/react/input';
 import { useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { getJson, SESSION } from './api.ts';
+import { api, getJson, SESSION } from './api.ts';
 import { authorize, exchange } from './auth.ts';
 import { historyMessages, noticeFor, sendChat } from './chat-stream.ts';
 import { mountGlobe } from './globe-view.ts';
@@ -225,6 +225,13 @@ function RegionPage() {
 const SIGNED_IN = new URLSearchParams(location.search).has('code');
 if (SIGNED_IN) SESSION.token = await exchange();
 else await authorize(undefined, location.pathname + location.search);
+// A new query from the landing page (new=1) starts a fresh conversation; the flag leaves the address so a reload keeps it.
+const QUERY = new URLSearchParams(location.search);
+if (SIGNED_IN && QUERY.has('new')) {
+	await api('DELETE', '/api/chat');
+	QUERY.delete('new');
+	history.replaceState(null, '', `${location.pathname}?${QUERY}`);
+}
 // The conversation is kept on the server and shared with the chat page: it opens with what was said so far.
 const HISTORY = SIGNED_IN ? historyMessages(await getJson<{ role: Message['role']; content: string }[]>('/api/chat')) : [];
 const BALANCE = SIGNED_IN ? await balance() : '0';

@@ -11,6 +11,10 @@ test('the built page keeps the product name token and the CTAs, and runs no scri
 	assert.doesNotMatch(HTML, /<script|\sstyle=|\son\w+=/i);
 });
 
+test('the prompt opens the region page as a new query, so its chat starts fresh', () => {
+	assert.match(HTML, /<form action="\/app\/region" method="get">[\s\S]*<input type="hidden" name="new" value="1"\/>/);
+});
+
 test('the globe has 48 frames of 21 rows by 35 columns', () => {
 	const frames = globeFrames();
 	assert.equal(frames.length, 48);

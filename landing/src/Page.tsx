@@ -39,6 +39,7 @@ export function Page() {
 						</hgroup>
 						<div className="composer">
 							<textarea id="region" name="region" rows={1} placeholder="Describe the region, e.g. within 40 km of Zurich" required />
+							<input type="hidden" name="new" value="1" />
 							<div className="actions">
 								<a href="/app/region" className="icon-button" aria-label="attach briefs in the app"><Icon d={PAPERCLIP} /></a>
 								<span className="label hint">region</span>
