@@ -1,0 +1,11 @@
+CREATE TABLE api_keys (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  account_id BIGINT UNSIGNED NOT NULL,
+  key_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+  prefix CHAR(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  created_at DATETIME NOT NULL,
+  INDEX (account_id),
+  FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+);
+
+GRANT SELECT, INSERT, DELETE ON api_keys TO 'mono_app'@'%';
