@@ -53,7 +53,7 @@ const log = (name, index) => (chunk) => String(chunk).trimEnd().split('\n').forE
 const SERVICES = {
 	database: ['database/src/main.ts', { ...MYSQL, MYSQL_USER: 'mono_app', MYSQL_PASSWORD_FILE: key('mysql-app-password'), DATABASE_LISTEN_HOST: '127.0.0.1', DATABASE_LISTEN_PORT: String(DATABASE_PORT), DATABASE_TOKEN_FILE: key('database-token') }],
 	api: ['api/src/server.ts', {
-		API_HOST: '127.0.0.1', API_PORT: String(API_PORT), PUBLIC_ORIGIN: `http://localhost:${PORT}`, DATABASE_URL: `http://127.0.0.1:${DATABASE_PORT}`, DATABASE_TOKEN_FILE: key('database-token'),
+		API_HOST: '127.0.0.1', API_PORT: String(API_PORT), TRUST_PROXY: '127.0.0.1', PUBLIC_ORIGIN: `http://localhost:${PORT}`, DATABASE_URL: `http://127.0.0.1:${DATABASE_PORT}`, DATABASE_TOKEN_FILE: key('database-token'),
 		GOOGLE_CLIENT_ID_FILE: key('google-client-id'), GOOGLE_CLIENT_SECRET_FILE: key('google-client-secret'),
 		CREEM_API_BASE: 'https://test-api.creem.io', CREEM_API_KEY_FILE: key('creem-test-api-key'), CREEM_WEBHOOK_SECRET_FILE: key('creem-test-webhook-secret'),
 		KEENABLE_API_KEY_FILE: key('keenable-api-key'), ANTHROPIC_API_KEY_FILE: key('anthropic-api-key'), ANTHROPIC_MODEL: required('ANTHROPIC_MODEL'),
