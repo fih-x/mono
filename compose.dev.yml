@@ -3,3 +3,4 @@ services:
   mysql:
     ports:
       - 127.0.0.1:${MYSQL_PORT:?set MYSQL_PORT in .env}:3306
+    networks: [internal, default]
