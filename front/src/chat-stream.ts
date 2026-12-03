@@ -1,4 +1,5 @@
 import { api } from './api.ts';
+import { DEMO, demoChat } from './demo-stream.ts';
 import type { Message } from './search.ts';
 
 // A Map, not an object literal, so an unexpected stop reason cannot match an inherited key.
@@ -29,6 +30,7 @@ export async function readChat(body: ReadableStream<BufferSource>, onText: (text
 // Sends one message and streams the reply into onText. Resolves to the stop reason, and whether api took the message: a refused
 // one (402 for too few credits, else error) is stored nowhere.
 export async function sendChat(message: string, onText: (text: string) => void): Promise<{ accepted: boolean; stop: string }> {
+	if (DEMO.on) return demoChat(message, onText);
 	const res = await api('POST', '/api/chat', { message });
 	if (!res.ok) return { accepted: false, stop: res.status === 402 ? 'insufficient_credits' : 'error' };
 	return { accepted: true, stop: await readChat(res.body!, onText) };

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readChat, sendChat } from '../src/chat-stream.ts';
+import { DEMO } from '../src/demo-stream.ts';
 
 test('reply text arrives in order across chunk boundaries, and done gives the stop reason', async () => {
 	const chunks = ['data: "Hel', 'lo"\n\ndata: " wor', 'ld"\n\nevent: done\ndata: "end_turn"\n\n'];
@@ -17,6 +18,7 @@ test('a stream that ends without done reports an error', async () => {
 
 test('sendChat streams an accepted reply, and reports refusals (402 as too few credits) as not accepted', async () => {
 	const stream = () => new ReadableStream({ start: (controller) => (controller.enqueue(new TextEncoder().encode('data: "Hi"\n\nevent: done\ndata: "end_turn"\n\n')), controller.close()) });
+	DEMO.on = false;
 	const answers = [new Response(stream()), new Response(null, { status: 402 }), new Response(null, { status: 503 })];
 	const sent: unknown[] = [];
 	Object.assign(globalThis, { fetch: async (_url: string, init: RequestInit) => (sent.push(JSON.parse(String(init.body))), answers.shift()) });
