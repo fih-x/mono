@@ -8,16 +8,22 @@ export function Facts({ facts }: { facts: Fact[] }) {
 	return <dl className="facts">{facts.map((fact) => <div key={fact.key}><dt>{fact.key}</dt><dd>{fact.value}</dd></div>)}</dl>;
 }
 
-// One stage of the chat: open while current, folded to its summary once done.
-export function Stage({ number, title, done, summary, children }: { number: string; title: string; done: boolean; summary: string; children?: ReactNode }) {
+// One stage of the chat: open under its title while current; once done, a row with its summary that opens it again.
+export function Stage({ number, title, done, summary, onOpen, children }: { number: string; title: string; done: boolean; summary: string; onOpen?: () => void; children?: ReactNode }) {
 	return (
-		<section className={done ? 'stage done' : 'stage'}>
-			<h2>
-				<span className="label">{number}</span>
-				<span className="title">{title}</span>
-				{done ? <><Icon name="check" /><span className="label">done</span></> : null}
-			</h2>
-			{done ? <p className="mono muted">{summary}</p> : children}
+		<section className="stage">
+			{done ? (
+				<button type="button" className="stage-row" onClick={onOpen}>
+					<span className="label muted">{number}</span>
+					<span className="title">{title}</span>
+					<span className="label muted">{summary}</span>
+				</button>
+			) : (
+				<>
+					<h2><span className="label">{number}</span>{title}</h2>
+					{children}
+				</>
+			)}
 		</section>
 	);
 }
@@ -43,8 +49,8 @@ export function Thread({ messages, files, onRemoveFile }: { messages: Message[];
 						<li key={index} className="file-chip">
 							<Icon name="file-text" />
 							<span>{file.name}</span>
-							<span className="mono muted">{size(file.size)}</span>
-							<button type="button" className="icon-button ghost" aria-label={`remove ${file.name}`} onClick={() => onRemoveFile(index)}><Icon name="x" /></button>
+							<span className="label muted">{size(file.size)}</span>
+							<button type="button" className="icon-button ghost muted" aria-label={`remove ${file.name}`} onClick={() => onRemoveFile(index)}><Icon name="x" /></button>
 						</li>
 					))}
 				</ul>

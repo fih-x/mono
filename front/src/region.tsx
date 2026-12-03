@@ -17,23 +17,34 @@ import type { Attachment, Candidate, Message, SearchData } from './search.ts';
 const DATA: SearchData = {
 	parsed: [],
 	candidates: [],
-	fuzzy: { intro: 'The fuzzy search is not connected yet. Ask Claude in the chat below: it searches the web.', results: [], sourcesIntro: '', sources: [] },
-	deep: { intro: 'The deep search is not connected yet.', findings: [], outro: '' },
+	fuzzy: { intro: 'The initial search is not connected yet. Ask Claude in the chat below: it searches the web.', results: [], sourcesIntro: '', sources: [] },
+	deep: { intro: 'The extended site research is not connected yet.', findings: [], outro: '' },
 	reports: [],
 };
-const STAGES = ['Region and requirements', 'Fuzzy search', 'Deep search', 'Candidate'];
-const LABELS = ['requirements', 'fuzzy search', 'deep search', 'candidate'];
+const STAGES = ['Your brief', 'Initial search', 'Extended site research', 'Site report'];
 const OVERLAY = document.querySelector('#overlay')!;
-const STAGE_LABEL = document.querySelector('#stage')!;
+const CREDITS = document.querySelector('#credits')!;
 const RAIL = document.querySelector('#rail')!;
 
 function candidate(id: string): Candidate {
 	return DATA.candidates.find((other) => other.id === id)!;
 }
 
+// Credits in thousands split by a space, as in the design: 1 240 credits.
+function credits(count: number | string): string {
+	return `${String(count).replace(/\B(?=(\d{3})+$)/g, ' ')} credits`;
+}
+
+async function balance(): Promise<string> {
+	return (await getJson<{ balance: string }>('/api/credits/balance')).balance;
+}
+
 // The chat column: region and requirements, then the fuzzy and the deep search, then one candidate. #map, left of it, holds the globe.
 function RegionPage() {
 	const [stage, setStage] = useState(0);
+	// The furthest stage opened: earlier ones open again from their rows or the rail, with their chat as it was.
+	const [reached, setReached] = useState(0);
+	const [credit, setCredit] = useState(BALANCE);
 	const [region, setRegion] = useState(new URLSearchParams(location.search).get('region') ?? '');
 	const [messages, setMessages] = useState<Message[][]>([HISTORY, [], [], []]);
 	const [files, setFiles] = useState<Attachment[][]>([[], [], [], []]);
@@ -70,83 +81,87 @@ function RegionPage() {
 		if (!replied) update(at, (list) => list.slice(0, -1));
 		setNotice(noticeFor(stop, replied));
 		setPending(undefined);
+		setCredit(await balance());
 	}
 	function thread(index: number) {
 		return <Thread messages={messages[index]!} files={files[index]!} onRemoveFile={(at) => setFiles(files.map((list, other) => other === index ? list.filter((_, file) => file !== at) : list))} />;
 	}
-	// Jumps to a stage from the rail; the last stage shows the candidate last looked at, or the first.
-	function go(index: number) {
+	function show(index: number, picked?: Candidate) {
 		setStage(Math.min(index, 2));
-		setSelected(index === 3 ? selected ?? DATA.candidates[0] : undefined);
+		setSelected(picked);
+		setReached(Math.max(reached, index));
+	}
+	// Jumps to a stage from the rail or its row; the last stage shows the candidate last looked at, or the first.
+	function go(index: number) {
+		show(index, index === 3 ? selected ?? DATA.candidates[0] : undefined);
 	}
 	function open(id: string) {
-		setStage(2);
-		setSelected(candidate(id));
+		show(3, candidate(id));
 	}
+	const report = selected === undefined ? undefined : DATA.reports.find((other) => other.candidate === selected.id);
 	const summaries = [
-		`${region.split(',')[0]} · ${DATA.parsed.length} requirements · ${files[0]!.length} files`,
-		`${DATA.candidates.length} candidates · ${sources.length} APIs · CHF ${total} paid`,
+		`${region.split(',')[0]} · ${DATA.parsed.length} needs · ${files[0]!.length} files`,
+		`${DATA.candidates.length} sites · ${credits(total)}`,
 		DATA.deep.findings.map((findings) => `${candidate(findings.candidate).index} ${findings.status}`).join(' · '),
 	];
-	const next = [
-		{ hint: told ? `${DATA.parsed.length} requirements · ${files[0]!.length} files` : 'region and requirements', action: <button form="requirements" className="button primary">Continue to fuzzy search <Icon name="arrow-right" /></button> },
-		{ hint: '', action: <button type="button" className="button primary" onClick={() => setStage(2)}>{total > 0 ? <>Pay CHF {total} and run deep search <Icon name="lock" /></> : <>Run deep search <Icon name="arrow-right" /></>}</button> },
-		{ hint: '', action: DATA.candidates.length === 0 ? null : <button type="button" className="button primary" onClick={() => open(DATA.candidates[0]!.id)}>Open candidate {DATA.candidates[0]!.index} <Icon name="arrow-right" /></button> },
-		{ hint: '', action: <button type="button" className="button outline" disabled>Download report <Icon name="file-text" /></button> },
+	const next = current < reached ? { hint: `Editing ${STAGES[current]!.toLowerCase()} re-runs the stages after it`, action: <button type="button" className="button primary" onClick={() => go(reached)}>Back to 0{reached + 1} · {STAGES[reached]!.toLowerCase()} <Icon name="arrow-right" /></button> } : [
+		{ hint: told ? `${DATA.parsed.length} needs · ${files[0]!.length} files` : 'region and brief', action: <button form="requirements" className="button primary">Start the initial search <Icon name="arrow-right" /></button> },
+		{ hint: `${credits(total)} selected · ${credits(Number(credit) - total)} left after`, action: <button type="button" className="button primary" onClick={() => show(2)}>Run extended site research <Icon name="arrow-right" /></button> },
+		{ hint: '', action: DATA.candidates.length === 0 ? null : <button type="button" className="button primary" onClick={() => open(DATA.candidates[0]!.id)}>Open site {DATA.candidates[0]!.index} <Icon name="arrow-right" /></button> },
+		{ hint: '', action: report === undefined ? <button type="button" className="button outline" disabled>Download .md <Icon name="download" /></button> : <a className="button outline" download={`${selected!.name}.md`} href={`data:text/markdown;charset=utf-8,${encodeURIComponent(report.markdown)}`}>Download .md <Icon name="download" /></a> },
 	][current]!;
 	return (
 		<>
 			<div className="body">
-				<Stage number="01" title={STAGES[0]!} done={current > 0} summary={summaries[0]!}>
-					<form id="requirements" className="stack" onSubmit={(event) => { event.preventDefault(); setStage(1); }}>
+				<Stage number="01" title={STAGES[0]!} done={current > 0} summary={summaries[0]!} onOpen={() => go(0)}>
+					<form id="requirements" className="stack" onSubmit={(event) => { event.preventDefault(); show(1); }}>
 						<label htmlFor="region" className="label muted">Region</label>
 						<Input id="region" className="input" value={region} onValueChange={setRegion} required />
-						<p className="label muted">Requirements</p>
-						<p>What does the site need? Size, access, utilities, zoning, budget, timeline. Write it out or attach briefs as PDF.</p>
+						<p>Where should the site be, and what does it need? Size, access, power, zoning, budget, timeline. Write it out or attach briefs as PDF.</p>
 						{thread(0)}
-						{told && DATA.parsed.length > 0 ? <div className="card parsed"><p className="label muted">Parsed requirements</p><Facts facts={DATA.parsed} /></div> : null}
+						{told && DATA.parsed.length > 0 ? <div className="card"><p className="label">What I understood</p><Facts facts={DATA.parsed} /></div> : null}
 					</form>
 				</Stage>
 				{current < 1 ? null : (
-					<Stage number="02" title={STAGES[1]!} done={current > 1} summary={summaries[1]!}>
+					<Stage number="02" title={STAGES[1]!} done={current > 1} summary={summaries[1]!} onOpen={() => go(1)}>
 						<p>{DATA.fuzzy.intro}</p>
 						<ol className="cards">
 							{DATA.fuzzy.results.map((result) => (
 								<li key={result.candidate} className="card">
-									<p className="head"><span className="label muted">{candidate(result.candidate).index}</span><span className="title">{candidate(result.candidate).name}</span><span className="badge outline">{candidate(result.candidate).score}</span></p>
-									<p className="small muted">{result.description}</p>
-									<p className="mono muted">{result.meta}</p>
+									<p className="head"><span className="index">{candidate(result.candidate).index}</span><span className="badge outline">{candidate(result.candidate).score} fit</span></p>
+									<p className="name">{candidate(result.candidate).name}</p>
+									<p className="muted">{result.description}</p>
+									<p className="label muted">{result.meta}</p>
 								</li>
 							))}
 						</ol>
 						{DATA.fuzzy.sources.length === 0 ? null : <p>{DATA.fuzzy.sourcesIntro}</p>}
 						{DATA.fuzzy.sources.length === 0 ? null : <fieldset className="card apis">
-							<legend className="visually-hidden">APIs for the deep search</legend>
+							<legend className="label">Detailed data · paid from your credits</legend>
 							{DATA.fuzzy.sources.map((source) => (
 								<label key={source.id} className="api">
 									<Checkbox.Root className="checkbox" checked={sources.includes(source.id)} onCheckedChange={(checked) => setSources(checked ? [...sources, source.id] : sources.filter((id) => id !== source.id))}>
 										<Checkbox.Indicator className="indicator"><Icon name="check" /></Checkbox.Indicator>
 									</Checkbox.Root>
 									<span className="title">{source.name}</span>
-									<span className="small muted">{source.description}</span>
-									<span className="mono">{source.price === 0 ? 'free' : `CHF ${source.price}`}</span>
+									<span className="muted">{source.description}</span>
+									<span className="mono">{source.price === 0 ? 'included' : credits(source.price)}</span>
 								</label>
 							))}
-							<p className="total"><span>Total for paid APIs</span><span className="mono">CHF {total}</span></p>
 						</fieldset>}
 						{thread(1)}
 					</Stage>
 				)}
 				{current < 2 ? null : (
-					<Stage number="03" title={STAGES[2]!} done={current > 2} summary={summaries[2]!}>
+					<Stage number="03" title={STAGES[2]!} done={current > 2} summary={summaries[2]!} onOpen={() => go(2)}>
 						<p>{DATA.deep.intro}</p>
 						<ol className="cards">
 							{DATA.deep.findings.map((findings) => (
 								<li key={findings.candidate}>
 									<button type="button" className="card" onClick={() => open(findings.candidate)}>
-										<span className="head"><span className="label muted">{candidate(findings.candidate).index}</span><span className="title">{candidate(findings.candidate).name}</span></span>
+										<span className="head"><span className="index">{candidate(findings.candidate).index}</span><span className={findings.meetsAll ? 'badge' : 'badge outline'}>{findings.status}</span></span>
+										<span className="name">{candidate(findings.candidate).name}</span>
 										<Facts facts={findings.facts} />
-										<span className={findings.meetsAll ? 'badge' : 'badge outline'}>{findings.status}</span>
 									</button>
 								</li>
 							))}
@@ -156,7 +171,7 @@ function RegionPage() {
 					</Stage>
 				)}
 				{selected === undefined ? null : (
-					<Stage number="04" title={`Candidate ${selected.index} · ${selected.name}`} done={false} summary="">
+					<Stage number="04" title={STAGES[3]!} done={false} summary="">
 						{thread(3)}
 					</Stage>
 				)}
@@ -175,30 +190,30 @@ function RegionPage() {
 							))}
 						</ul>
 					) : null}
-					<textarea name="message" aria-label="message" placeholder="Ask about the results, or add requirements…" rows={1} required onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form!.requestSubmit(); } }} />
+					<textarea name="message" aria-label="message" placeholder="Ask anything, or add to your brief" rows={1} required onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form!.requestSubmit(); } }} />
 					<div className="actions">
 						<label className="icon-button ghost" aria-label="attach files">
 							<Icon name="paperclip" />
 							<input type="file" accept=".pdf,.txt,text/plain,application/pdf" multiple onChange={(event) => setFiles(files.map((list, index) => index === current ? [...list, ...event.target.files!] : list))} />
 						</label>
-						<span className="mono muted">text or pdf</span>
-						<button className="button primary sm" disabled={pending !== undefined}>{pending !== undefined ? 'Waiting for Claude…' : <>Send <Icon name="arrow-right" /></>}</button>
+						<span className="label muted">{pending !== undefined ? 'Waiting for Claude…' : 'text or pdf'}</span>
+						<button className="icon-button primary" aria-label="send" disabled={pending !== undefined}><Icon name="arrow-up" /></button>
 					</div>
 				</form>
-				<div className="next"><span className="mono muted">{next.hint}</span>{next.action}</div>
+				<div className="next"><span className="label muted">{next.hint}</span>{next.action}</div>
 			</footer>
-			{createPortal(`0${current + 1} / 04 · ${LABELS[current]}`, STAGE_LABEL)}
+			{createPortal(<><Icon name="coins" />{credits(credit)}</>, CREDITS)}
 			{createPortal(
 				<ol className="stepper" aria-label="stages">
 					{STAGES.map((title, index) => (
 						<li key={title}>
-							<button type="button" title={title} aria-current={index === current ? 'step' : undefined} className={index < current ? 'done' : undefined} disabled={index === 3 && DATA.candidates.length === 0} onClick={() => go(index)}>{index + 1}</button>
+							<button type="button" title={title} aria-current={index === current ? 'step' : undefined} className={index <= reached ? 'done' : undefined} disabled={index > reached} onClick={() => go(index)}>0{index + 1}</button>
 						</li>
 					))}
 				</ol>,
 				RAIL,
 			)}
-			{createPortal(selected === undefined ? (current < 1 || DATA.candidates.length === 0 ? null : <CandidateList candidates={DATA.candidates} onSelect={(picked) => open(picked.id)} />) : <CandidateView candidate={selected} candidates={DATA.candidates} report={DATA.reports.find((report) => report.candidate === selected.id)} onSelect={setSelected} onClose={() => setSelected(undefined)} onQuote={(text) => setContext([...context, { candidate: selected.name, text }])} />, OVERLAY)}
+			{createPortal(selected === undefined ? (current < 1 || DATA.candidates.length === 0 ? null : <CandidateList candidates={DATA.candidates} onSelect={(picked) => open(picked.id)} />) : <CandidateView candidate={selected} candidates={DATA.candidates} report={report} onSelect={setSelected} onClose={() => setSelected(undefined)} onQuote={(text) => setContext([...context, { candidate: selected.name, text }])} />, OVERLAY)}
 		</>
 	);
 }
@@ -210,6 +225,7 @@ if (SIGNED_IN) SESSION.token = await exchange();
 else await authorize(undefined, location.pathname + location.search);
 // The conversation is kept on the server and shared with the chat page: it opens with what was said so far.
 const HISTORY = SIGNED_IN ? historyMessages(await getJson<{ role: Message['role']; content: string }[]>('/api/chat')) : [];
+const BALANCE = SIGNED_IN ? await balance() : '0';
 if (SIGNED_IN) createRoot(document.querySelector('#root')!).render(<RegionPage />);
 // The globe in #map, under the candidate view; mounted after the page, so a slow GPU adapter does not hold up the chat.
 const MAP = document.querySelector('#map')!;
