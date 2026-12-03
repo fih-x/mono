@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node --import tsx src/build.tsx",
-    "test": "npm run build && node --import tsx --test test/*.test.ts",
+    "test": "pnpm run build && node --import tsx --test test/*.test.ts",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
