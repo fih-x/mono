@@ -1,58 +1,94 @@
+/* Tokens of the Figma design (iteration 3), shared with the app. */
 :root {
-	--ink: #14213d;
-	--muted: #4a5568;
-	--accent: #0a4fd6;
-	--surface: #f5f7fb;
-	--line: #dde3ee;
+	--background: #fafaf7;
+	--border: #e2e2dc;
+	--foreground: #0a0a0a;
+	--primary-foreground: #fafaf7;
+	--muted: #f1f1ec;
+	--muted-foreground: #6b6b66;
+	--hover: #e4e4dd;
+	--sans: Inter, system-ui, sans-serif;
+	--mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+* {
+	box-sizing: border-box;
 }
 
 body {
-	margin: 0;
-	font-family: system-ui, sans-serif;
-	line-height: 1.6;
-	color: var(--ink);
-}
-
-header {
 	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	max-width: 64rem;
-	margin: 0 auto;
-	padding: 1.25rem 1.5rem;
+	flex-direction: column;
+	min-height: 100vh;
+	margin: 0;
+	background: var(--background);
+	font: 14px/20px var(--sans);
+	color: var(--foreground);
 }
 
-.name {
-	font-size: 1.25rem;
-	font-weight: 700;
+nav {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	padding: 16px 32px;
 }
 
 nav a {
-	margin-left: 0.5rem;
-	padding: 0.5rem 0.75rem;
-	border-radius: 0.5rem;
-	color: var(--ink);
+	padding: 4px 12px;
+	border-radius: 8px;
+	font-weight: 500;
+	color: var(--muted-foreground);
 	text-decoration: none;
 }
 
-a:focus-visible {
-	outline: 3px solid var(--ink);
-	outline-offset: 3px;
+nav a:hover {
+	background: var(--hover);
+	color: var(--foreground);
 }
 
 main {
-	max-width: 64rem;
-	margin: 0 auto;
-	padding: 3rem 1.5rem 5rem;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	gap: 40px;
+	padding: 0 24px 72px;
+}
+
+hgroup {
 	text-align: center;
+	animation: rise 0.8s ease-out both;
 }
 
 h1 {
-	max-width: 40rem;
-	margin: 2rem auto 1rem;
-	font-size: clamp(2rem, 5vw, 3.25rem);
-	line-height: 1.15;
-	animation: rise 0.8s ease-out both;
+	margin: 0 0 8px;
+	font: 600 64px/72px var(--mono);
+	letter-spacing: -1.28px;
+}
+
+hgroup p {
+	margin: 0;
+	color: var(--muted-foreground);
+}
+
+/* One frame of 21 lines is visible; steps(48) moves the 48-frame stack by one frame per step, and each cycle restarts at frame 0. 21 lines of 35 columns fill the design's 320px globe. */
+.globe {
+	height: 21em;
+	overflow: hidden;
+	font: 15.2px / 1 var(--mono);
+	color: var(--foreground);
+}
+
+.globe pre {
+	margin: 0;
+	font: inherit;
+	animation: spin 30s steps(48) infinite;
+}
+
+a:focus-visible,
+button:focus-visible {
+	outline: 2px solid var(--foreground);
+	outline-offset: 2px;
 }
 
 .lead {
@@ -113,21 +149,6 @@ li strong {
 
 .pricing {
 	color: var(--muted);
-}
-
-/* One frame of 21 lines is visible; steps(48) moves the 48-frame stack by one frame per step, and each cycle restarts at frame 0. */
-.globe {
-	height: 21em;
-	overflow: hidden;
-	font: clamp(0.5rem, 2.6vw, 0.875rem) / 1 ui-monospace, monospace;
-	color: var(--accent);
-	text-shadow: 0 0 0.5em rgb(10 79 214 / 0.5);
-}
-
-.globe pre {
-	margin: 0;
-	font: inherit;
-	animation: spin 30s steps(48) infinite;
 }
 
 @keyframes spin {
