@@ -1,12 +1,12 @@
 /* Tokens of the Figma design (iteration 3), shared with the app. */
 :root {
-	--background: #fafaf7;
+	--background: #f3f3f3;
 	--border: #e2e2dc;
 	--foreground: #0a0a0a;
 	--primary-foreground: #fafaf7;
-	--muted: #f1f1ec;
+	--muted: #e8eaec;
 	--muted-foreground: #6b6b66;
-	--hover: #e4e4dd;
+	--hover: #d6dae0;
 	--sans: Inter, system-ui, sans-serif;
 	--mono: 'IBM Plex Mono', ui-monospace, monospace;
 }
@@ -106,7 +106,7 @@ label {
 	gap: 12px;
 	width: 100%;
 	padding: 12px;
-	border: 1px solid var(--border);
+	border: 1px solid var(--muted);
 	border-radius: 16px;
 	background: var(--muted);
 }
