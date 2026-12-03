@@ -87,6 +87,7 @@ h1 {
 	flex: 1;
 	display: flex;
 	justify-content: center;
+	align-items: flex-start;
 	height: 21em;
 	overflow: hidden;
 	font: 15.2px / 1 var(--mono);
