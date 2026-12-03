@@ -62,3 +62,11 @@ test('the product name is inserted literally and HTML-escaped', async () => {
 	assert.ok(body.includes('<title>Ca$h$&#38;&#60;b&#62;x&#60;/b&#62;&#34;</title>'));
 	assert.ok(!body.includes('{{PRODUCT_NAME}}'));
 });
+
+test('only the globe document may fetch map tiles, and /globe leads there', async () => {
+	const tiles = (res: IncomingMessage) => String(res.headers['content-security-policy']).includes('https://tiles.openfreemap.org');
+	assert.equal(tiles(await send('/app/globe')), true);
+	for (const path of ['/app/', '/app/sign-in', '/app/globe.js', '/']) assert.equal(tiles(await send(path)), false, path);
+	const redirect = await send('/globe');
+	assert.deepEqual([redirect.statusCode, redirect.headers.location], [302, '/app/globe']);
+});
