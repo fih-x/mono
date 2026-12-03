@@ -3,6 +3,8 @@ import { Input } from '@base-ui/react/input';
 import { useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { SESSION } from './api.ts';
+import { authorize, exchange } from './auth.ts';
 import { CandidateList, CandidateView } from './components/Candidates.tsx';
 import { Icon } from './components/Icon.tsx';
 import { Facts, Stage, Thread } from './components/Primitives.tsx';
@@ -171,4 +173,9 @@ function RegionPage() {
 	);
 }
 
-createRoot(document.querySelector('#root')!).render(<RegionPage />);
+// Signed in only: without an authorization code the page goes to authorize, which comes back here with one; the region from
+// the landing prompt rides along in the address.
+if (new URLSearchParams(location.search).has('code')) {
+	SESSION.token = await exchange();
+	createRoot(document.querySelector('#root')!).render(<RegionPage />);
+} else await authorize(undefined, location.pathname + location.search);

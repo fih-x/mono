@@ -5,8 +5,11 @@ function base64url(bytes: Uint8Array): string {
 	return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
+// The region page keeps its own document and token, so it is its own redirect URI; every other page signs in through /app/callback.
+const REGION_PATH = '/app/region';
+
 function redirectUri(): string {
-	return `${location.origin}/app/callback`;
+	return `${location.origin}${location.pathname === REGION_PATH ? REGION_PATH : '/app/callback'}`;
 }
 
 export async function challengeFor(verifier: string): Promise<string> {
