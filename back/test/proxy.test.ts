@@ -99,3 +99,27 @@ test('a request without Host or from a reset client leaves back serving', async 
 	await new Promise((done) => reset.on('close', done));
 	assert.equal((await send(back, '/api/echo', {}, Buffer.alloc(0))).statusCode, 302);
 });
+
+test('a client that leaves closes api\'s request too, before api answered or while it streams, and back stays up', async () => {
+	// api holds the request open (as a chat reply does), or streams a first piece and keeps going; it records when it sees the close.
+	const closed: string[] = [];
+	const slow = createServer((req, res) => {
+		res.on('close', () => closed.push(String(req.url)));
+		if (req.url === '/api/streams') res.writeHead(200, { 'content-type': 'text/event-stream' }).write('data: 1\n\n');
+	});
+	const behind = createBack('Test Name', new URL(`http://127.0.0.1:${await listen(slow)}`), TILES, trustedProxies(''));
+	const port = await listen(behind);
+	for (const path of ['/api/waits', '/api/streams']) {
+		const call = request({ host: '127.0.0.1', port, path, method: 'POST' }, (res) => res.once('data', () => call.destroy()));
+		call.on('error', () => {});
+		call.end();
+		if (path === '/api/waits') setTimeout(() => call.destroy(), 100);
+		for (let i = 0; i < 100 && !closed.includes(path); i++) await new Promise((done) => setTimeout(done, 10));
+	}
+	behind.closeAllConnections();
+	behind.close();
+	slow.closeAllConnections();
+	slow.close();
+	assert.deepEqual(closed, ['/api/waits', '/api/streams']);
+	assert.equal((await send(back, '/api/echo', {}, Buffer.alloc(0))).statusCode, 302);
+});
