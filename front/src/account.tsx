@@ -1,9 +1,8 @@
 import { Suspense, use, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { deleteAccount, rename, signOut } from './actions.ts';
-import { getJson, SESSION } from './api.ts';
+import { getJson } from './api.ts';
 import { loadApiKeys } from './api-keys.ts';
-import { exchange } from './auth.ts';
 import { ApiKeys } from './components/ApiKeys.tsx';
 import { checkout, loadCredits, SectionBoundary, type CreditsData } from './credits.ts';
 
@@ -15,7 +14,6 @@ interface Account {
 }
 
 // Fetched before React mounts, so the account renders without effects or Suspense.
-SESSION.token = await exchange();
 const ACCOUNT = await getJson<Account>('/api/account');
 // Credits and API keys load while the page renders and show up under Suspense.
 const CREDITS = loadCredits();

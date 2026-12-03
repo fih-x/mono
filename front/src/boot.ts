@@ -1,3 +1,3 @@
 import { authorize } from './auth.ts';
 
-await authorize();
+await authorize(undefined, location.pathname);

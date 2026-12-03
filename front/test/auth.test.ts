@@ -5,7 +5,7 @@ import { authorize, challengeFor, exchange } from '../src/auth.ts';
 const STORE = new Map<string, string>();
 const LOCAL = new Map<string, string>();
 const REQUESTS: { url: string; body: URLSearchParams }[] = [];
-const PAGE = { origin: 'http://localhost:8020', search: '', assigned: '' };
+const PAGE = { origin: 'http://localhost:8020', search: '', assigned: '', replaced: '' };
 
 beforeEach(() => {
 	STORE.clear();
@@ -15,7 +15,7 @@ beforeEach(() => {
 		location: { origin: PAGE.origin, get search() { return PAGE.search; }, assign: (url: string) => (PAGE.assigned = url) },
 		sessionStorage: { getItem: (key: string) => STORE.get(key) ?? null, setItem: (key: string, value: string) => STORE.set(key, value), removeItem: (key: string) => STORE.delete(key) },
 		localStorage: { setItem: (key: string, value: string) => LOCAL.set(key, value) },
-		history: { replaceState: () => {} },
+		history: { replaceState: (_state: unknown, _title: string, url: string) => (PAGE.replaced = url) },
 		fetch: async (url: string, init: { body: URLSearchParams }) => (REQUESTS.push({ url, body: init.body }), Response.json({ access_token: 'token' })),
 	});
 });
@@ -40,4 +40,15 @@ test('callback with a foreign state sends no token request', async () => {
 	PAGE.search = '?code=c&state=forged';
 	await assert.rejects(exchange());
 	assert.equal(REQUESTS.length, 0);
+});
+
+test('callback puts the page authorize started from in the address bar, /app/ by default', async () => {
+	await authorize(undefined, '/app/chat');
+	PAGE.search = `?code=c&state=${new URL(PAGE.assigned, PAGE.origin).searchParams.get('state')}`;
+	await exchange();
+	assert.equal(PAGE.replaced, '/app/chat');
+	await authorize();
+	PAGE.search = `?code=c&state=${new URL(PAGE.assigned, PAGE.origin).searchParams.get('state')}`;
+	await exchange();
+	assert.equal(PAGE.replaced, '/app/');
 });

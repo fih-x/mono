@@ -8,7 +8,7 @@ export async function api(method: string, path: string, body?: unknown): Promise
 	if (body !== undefined) headers['Content-Type'] = 'application/json';
 	const res = await fetch(path, { method, headers, body: JSON.stringify(body) });
 	if (res.status === 401) {
-		await authorize();
+		await authorize(undefined, location.pathname);
 		throw new Error('Access token rejected, re-authorizing');
 	}
 	return res;
