@@ -1,8 +1,12 @@
+import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
+import type { Config } from './config.ts';
+import type { Db } from './db.ts';
+import { sessionRoutes } from './session.ts';
 
 const BODY_LIMIT = 16 * 1024;
 
-export function buildApp(logStream: { write(line: string): void }) {
+export function buildApp(config: Config, db: Db, logStream: { write(line: string): void }) {
 	const app = Fastify({
 		bodyLimit: BODY_LIMIT,
 		trustProxy: '127.0.0.1',
@@ -15,6 +19,8 @@ export function buildApp(logStream: { write(line: string): void }) {
 	});
 	// Replaces the default 404 handler, which logs the raw URL with its query string.
 	app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: 'not_found' }));
+	app.register(cookie);
 	app.get('/api/health', async () => ({ ok: true }));
+	sessionRoutes(app, config.publicOrigin, db);
 	return app;
 }

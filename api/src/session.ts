@@ -1,0 +1,36 @@
+import { createHash, randomBytes } from 'node:crypto';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Db } from './db.ts';
+
+const SESSION_COOKIE = '__Host-mono_session';
+const SESSION_DAYS = 7;
+const COOKIE_OPTIONS = { path: '/', httpOnly: true, secure: true, sameSite: 'lax' } as const;
+
+export function hashToken(token: string) {
+	return createHash('sha256').update(token).digest('hex');
+}
+
+export async function startSession(db: Db, reply: FastifyReply, accountId: string) {
+	const token = randomBytes(32).toString('base64url');
+	const outcome = await db([{
+		sql: `INSERT INTO sessions (token_hash, account_id, created_at, expires_at) VALUES (?, ?, NOW(), NOW() + INTERVAL ${SESSION_DAYS} DAY)`,
+		params: [hashToken(token), accountId],
+	}]);
+	if (!outcome.ok) throw new Error(`session insert rejected: ${outcome.code}`);
+	reply.setCookie(SESSION_COOKIE, token, { ...COOKIE_OPTIONS, maxAge: SESSION_DAYS * 24 * 60 * 60 });
+}
+
+// CSRF guard for cookie-authenticated mutations: browsers always send Origin on cross-site POSTs.
+export function sameOrigin(publicOrigin: string) {
+	return async (request: FastifyRequest, reply: FastifyReply) => {
+		if (request.headers.origin !== publicOrigin) return reply.code(403).send({ error: 'forbidden_origin' });
+	};
+}
+
+export function sessionRoutes(app: FastifyInstance, publicOrigin: string, db: Db) {
+	app.post('/api/auth/sign-out', { preHandler: sameOrigin(publicOrigin) }, async (request, reply) => {
+		const token = request.cookies[SESSION_COOKIE];
+		if (token !== undefined) await db([{ sql: 'DELETE FROM sessions WHERE token_hash = ?', params: [hashToken(token)] }]);
+		return reply.clearCookie(SESSION_COOKIE, COOKIE_OPTIONS).code(204).send();
+	});
+}

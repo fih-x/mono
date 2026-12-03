@@ -8,6 +8,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.5",
     "fastify": "^5.12.8"
   }
 }
