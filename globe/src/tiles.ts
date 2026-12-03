@@ -108,14 +108,16 @@ export const FADE_MS = 250;
 // loads, in either direction. A visible tile shows once all its visible siblings are ready; until then the nearest loaded
 // ancestor stands in (zooming in). A visible tile that is not loaded yet shows its loaded children instead (zooming out).
 // Over FADE_MS from its group's readiness a tile fades in while its stand-in fades out. Where an opaque stand-in ancestor
-// also covers loaded tiles, only the ancestor is drawn, so two levels of detail never overlap outside a fade.
-export function drawable(visible: Set<string>, readyAt: (key: string) => number | undefined, now: number): Map<string, number> {
+// also covers loaded tiles, only the ancestor is drawn, so two levels of detail never overlap outside a fade. A tile already
+// `shown` in full stays in full while it is in view, also over a stand-in that a sibling just come into view still needs.
+export function drawable(visible: Set<string>, readyAt: (key: string) => number | undefined, now: number, shown: (key: string) => boolean): Map<string, number> {
 	const draw = new Map<string, number>();
 	const show = (key: string, opacity: number) => opacity > 0 && draw.set(key, Math.max(opacity, draw.get(key) ?? 0));
 	const loaded = (key: string) => readyAt(key) !== undefined;
+	const kept = (key: string) => shown(key) && loaded(key);
 	for (const key of visible) {
 		const siblings = key.startsWith('0/') ? [key] : childrenOf(parentOf(key)).filter((sibling) => visible.has(sibling));
-		const fade = siblings.every(loaded) ? Math.min(1, (now - Math.max(...siblings.map((sibling) => readyAt(sibling)!))) / FADE_MS) : 0;
+		const fade = kept(key) ? 1 : siblings.every(loaded) ? Math.min(1, (now - Math.max(...siblings.map((sibling) => readyAt(sibling)!))) / FADE_MS) : 0;
 		show(key, fade);
 		const children = childrenOf(key).filter(loaded);
 		let ancestor = key.startsWith('0/') ? key : parentOf(key);
@@ -125,5 +127,5 @@ export function drawable(visible: Set<string>, readyAt: (key: string) => number 
 		else if (loaded(key)) show(key, 1);
 	}
 	const covered = (key: string): boolean => !key.startsWith('0/') && (draw.get(parentOf(key)) === 1 || covered(parentOf(key)));
-	return new Map([...draw].filter(([key]) => !covered(key)));
+	return new Map([...draw].filter(([key]) => kept(key) || !covered(key)));
 }

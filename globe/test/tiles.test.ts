@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawable, FADE_MS, lonLatOf, stream, streamed, TileCache, tileOf, zoomFor } from '../src/tiles.ts';
+import { drawable as drawableShown, FADE_MS, lonLatOf, stream, streamed, TileCache, tileOf, zoomFor } from '../src/tiles.ts';
+
+// Nothing shown in full yet, as on first sight of an area.
+const drawable = (visible: Set<string>, readyAt: (key: string) => number | undefined, now: number) => drawableShown(visible, readyAt, now, () => false);
 
 test('tile coordinates match Web Mercator and invert', () => {
 	assert.deepEqual(tileOf(13.4, 52.5, 5), [17, 10]);
@@ -63,4 +66,14 @@ test('a new level of detail fades in over FADE_MS while its stand-in fades out, 
 test('streaming keeps the whole-world tile and the loading ancestors of visible tiles, and drops other loads', () => {
 	const pending = new Map(['1/0/0', '2/3/3', '4/4/4'].map((key) => [key, new AbortController()]));
 	assert.deepEqual([...streamed(new Set(['3/2/2', '3/3/2']), pending)].sort(), ['0/0/0', '1/0/0', '3/2/2', '3/3/2']);
+});
+
+test('turning the view keeps tiles already shown in full, while a neighbour that just came into view loads under a stand-in', () => {
+	const group = ['14/8800/5372', '14/8801/5372', '14/8800/5373'];
+	const readyAt = (key: string) => (group.includes(key) || key === '10/550/335' ? 0 : undefined);
+	const visible = new Set([...group, '14/8801/5373']);
+	const opacities = drawableShown(visible, readyAt, 1000, (key) => group.includes(key));
+	assert.deepEqual(group.map((key) => opacities.get(key)), [1, 1, 1]);
+	assert.equal(opacities.get('10/550/335'), 1);
+	assert.deepEqual(group.map((key) => drawableShown(visible, readyAt, 1000, () => false).get(key)), [undefined, undefined, undefined]);
 });
