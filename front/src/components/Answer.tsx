@@ -27,7 +27,10 @@ function ReplyPart({ object }: { object: ReplyObject }) {
 	if (object.type === 'info' && typeof object.msg === 'string') return <p>{object.msg}</p>;
 	// The globe beside the chat shows these (region.tsx); the thread only notes it.
 	if (object.type === 'fly_to' || object.type === 'heatmap') return <p className="small muted">Shown on the globe.</p>;
-	if (object.type === 'map_pins') return <p className="small muted">{placesOf([object as Record<string, unknown>]).length} places shown on the globe.</p>;
+	if (object.type === 'map_pins') {
+		const count = placesOf([object as Record<string, unknown>]).length;
+		return <p className="small muted">{count} {count === 1 ? 'place' : 'places'} shown on the globe.</p>;
+	}
 	if (object.type === 'question' && typeof object.msg === 'string') return <p className="question"><strong>Question:</strong> {object.msg}</p>;
 	if (object.type === 'candidates_list' && Array.isArray(object.schema) && Array.isArray(object.list)) {
 		const columns = object.schema.map(String);

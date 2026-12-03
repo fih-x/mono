@@ -49,3 +49,9 @@ test('the region page renders the kept conversation like the chat page: opening 
 	const html = renderToStaticMarkup(createElement(Thread, { messages: historyMessages(stored), files: [], onRemoveFile: () => {} }));
 	assert.ok(html.startsWith('<div class="reply"><p class="question"><strong>Question:</strong> What type of location are you looking for?</p></div><p class="bubble">cookies please</p><div class="reply"><p>Looking up coworking spaces in Zurich.</p><div class="table">'), html);
 });
+
+test('map pins are counted on the globe note, singular for one place', () => {
+	const pins = (n: number) => `[{"type":"map_pins","schema":["Name","Latitude","Longitude"],"list":[${Array.from({ length: n }, (_, k) => `{"Name":"P${k}","Latitude":47.3${k},"Longitude":8.5${k}}`).join(',')}]}]`;
+	assert.equal(render(pins(1)), '<p class="small muted">1 place shown on the globe.</p>');
+	assert.equal(render(pins(2)), '<p class="small muted">2 places shown on the globe.</p>');
+});
