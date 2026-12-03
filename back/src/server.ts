@@ -3,7 +3,7 @@ import { extname, resolve } from 'node:path';
 import { proxy } from './proxy.ts';
 import { serveStatic } from './static.ts';
 
-const LANDING_ROOT = resolve(import.meta.dirname, '../../landing');
+const LANDING_ROOT = resolve(import.meta.dirname, '../../landing/dist');
 const FRONT_ROOT = resolve(import.meta.dirname, '../../front/dist');
 const SECURITY_HEADERS = {
 	'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",

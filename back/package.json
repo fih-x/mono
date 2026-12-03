@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "npm run build -w front && node --import tsx src/main.ts",
-    "test": "npm run build -w front && node --import tsx --test test/*.test.ts",
+    "start": "npm run build -w front -w landing && node --import tsx src/main.ts",
+    "test": "npm run build -w front -w landing && node --import tsx --test test/*.test.ts",
     "typecheck": "tsc -p ."
   }
 }
