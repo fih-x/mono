@@ -1,14 +1,11 @@
-/* Tokens of the Figma design (iteration 3). The fonts load only where installed: the CSP keeps Google Fonts out. */
+/* Tokens of the Figma design (iteration 5): two whites, the darker always in front; black and muted for text, muted also the
+   only border. Radii 4, 8, 16; nested, outer radius = inner radius + padding. The fonts load only where installed: the CSP keeps
+   Google Fonts out. */
 :root {
-	--background: #f3f3f3;
-	--card: #e8eaec;
-	--border: #e2e2dc;
-	--foreground: #0a0a0a;
-	--primary-foreground: #fafaf7;
-	--muted: #e8eaec;
-	--muted-foreground: #6b6b66;
-	--secondary: #dee2e8;
-	--hover: #d6dae0;
+	--white: #fff;
+	--white-2: #f7f7f7;
+	--black: #0a0a0a;
+	--muted: #88888c;
 	--sans: Inter, system-ui, sans-serif;
 	--mono: 'IBM Plex Mono', ui-monospace, monospace;
 }
@@ -19,15 +16,18 @@
 
 body {
 	display: grid;
-	grid-template-columns: 690fr 692fr 56px;
+	grid-template-columns: 688fr 680fr 56px;
 	height: 100vh;
 	margin: 0;
-	background: var(--background);
+	padding: 8px;
+	background: var(--white);
 	font: 14px/20px var(--sans);
-	color: var(--foreground);
+	letter-spacing: -0.005em;
+	color: var(--black);
 }
 
 p,
+h1,
 h2,
 h3,
 ol,
@@ -45,22 +45,18 @@ ul {
 }
 
 .label {
-	font: 500 11px/16px var(--mono);
-	letter-spacing: 0.44px;
+	font: 12px/16px var(--mono);
+	letter-spacing: 0.04em;
 	text-transform: uppercase;
 }
 
 .mono {
-	font: 12px/16px var(--mono);
-}
-
-.small {
-	font-size: 13px;
-	line-height: 18px;
+	font: 14px/20px var(--mono);
+	letter-spacing: 0;
 }
 
 .muted {
-	color: var(--muted-foreground);
+	color: var(--muted);
 }
 
 .title {
@@ -80,10 +76,12 @@ input[type='file'] {
 	flex: none;
 }
 
-/* Left: the map, empty until the globe is plugged in, under the candidate view. */
+/* Left: the map in its cutout, empty until the globe is plugged in, under the candidate view. */
 .side {
 	position: relative;
-	border-right: 1px solid var(--border);
+	overflow: hidden;
+	border-radius: 16px;
+	background: var(--white-2);
 }
 
 .map {
@@ -98,28 +96,23 @@ input[type='file'] {
 
 /* The candidates over the map while the searches run. */
 #overlay > .candidates {
-	top: 16px;
-	left: 16px;
+	top: 8px;
+	left: 8px;
 }
 
 .candidate {
 	display: flex;
 	flex-direction: column;
+	gap: 8px;
 	height: 100%;
-	overflow: hidden;
-}
-
-.side:has(.candidate) {
-	border-right: 0;
 }
 
 /* The map shows through: the frame around it is the window's shadow. */
 .window {
 	position: relative;
 	flex: 1;
-	margin: 0 0 7px 9px;
 	border-radius: 16px;
-	box-shadow: 0 0 0 100vmax var(--background);
+	box-shadow: 0 0 0 100vmax var(--white);
 }
 
 .toolbar,
@@ -134,9 +127,8 @@ input[type='file'] {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	height: 57px;
-	padding: 0 16px;
-	background: var(--background);
+	height: 40px;
+	background: var(--white);
 }
 
 .toolbar .title {
@@ -149,46 +141,44 @@ input[type='file'] {
 
 .segmented {
 	display: flex;
-	gap: 4px;
-	padding: 3px;
+	gap: 8px;
+	padding: 4px;
 	border-radius: 8px;
-	background: var(--muted);
+	background: var(--white-2);
 }
 
 .segmented button {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	padding: 4px 10px;
+	padding: 4px 8px;
 	border: 0;
 	border-radius: 4px;
 	background: none;
 	font: 500 14px/20px var(--sans);
-	color: var(--muted-foreground);
+	color: var(--muted);
 	cursor: pointer;
 }
 
 .segmented [data-pressed] {
-	background: var(--foreground);
-	color: var(--primary-foreground);
+	background: var(--black);
+	color: var(--white);
 }
 
 .candidates {
 	position: absolute;
-	top: 14px;
-	left: 7px;
-	width: 250px;
-	padding: 8px;
-	border: 1px solid var(--border);
-	border-radius: 16px;
-	background: var(--card);
+	top: 8px;
+	left: 8px;
+	width: 248px;
+	padding: 4px;
+	border-radius: 8px;
+	background: var(--white);
 }
 
 .candidates .head {
 	display: flex;
 	justify-content: space-between;
-	padding: 4px 8px;
-	color: var(--muted-foreground);
+	padding: 8px;
 }
 
 .candidates button {
@@ -196,8 +186,8 @@ input[type='file'] {
 	align-items: center;
 	gap: 8px;
 	width: 100%;
-	margin-top: 4px;
-	padding: 6px 8px;
+	margin-top: 2px;
+	padding: 8px;
 	border: 0;
 	border-radius: 4px;
 	background: none;
@@ -212,54 +202,90 @@ input[type='file'] {
 }
 
 .candidates [aria-current] {
-	background: var(--secondary);
+	background: var(--white-2);
 }
 
+/* The report in the same cutout as the map, typeset straight in it. */
 .report {
 	position: relative;
 	flex: 1;
 	overflow: auto;
-	padding: 24px;
-	background: var(--muted);
+	padding: 32px;
+	border-radius: 16px;
+	background: var(--white-2);
 }
 
 .page {
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
-	width: 560px;
-	max-width: 100%;
-	margin: 0 auto;
-	padding: 48px;
-	border: 1px solid var(--border);
-	border-radius: 4px;
-	background: #fff;
+	gap: 8px;
+	max-width: 640px;
 }
 
-.page h2 {
-	font: 600 20px/28px var(--sans);
-	letter-spacing: -0.2px;
+/* Markdown, in the report and in Claude's replies. */
+.page h1,
+.reply h1 {
+	font: 600 32px/36px var(--sans);
+	letter-spacing: -0.03em;
 }
 
-.page h3 {
-	font: 600 15px/22px var(--sans);
-	letter-spacing: -0.075px;
+.page h2,
+.page h3,
+.reply h2,
+.reply h3 {
+	margin-top: 16px;
+	font: 500 16px/24px var(--sans);
+	letter-spacing: -0.01em;
 }
 
-.page hr {
-	width: 100%;
-	margin: 0;
-	border: 0;
-	border-top: 1px solid var(--border);
+.reply {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
 }
 
-.page .facts {
-	gap: 0;
+.page ul,
+.reply ul {
+	padding-left: 16px;
+	list-style: '– ';
 }
 
-.page .facts div {
-	padding: 6px 0;
-	border-bottom: 1px solid var(--border);
+.page ol,
+.reply ol {
+	padding-left: 24px;
+	list-style: decimal;
+}
+
+.page li::marker,
+.reply li::marker {
+	color: var(--muted);
+}
+
+.page :is(code, table),
+.reply :is(code, table) {
+	font: 14px/20px var(--mono);
+	letter-spacing: 0;
+}
+
+.table {
+	overflow: auto;
+}
+
+table {
+	border-collapse: collapse;
+}
+
+th {
+	font: 12px/16px var(--mono);
+	letter-spacing: 0.04em;
+	text-align: left;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+th,
+td {
+	padding: 2px 16px 2px 0;
 }
 
 /* Stays at the bottom of the report while it scrolls. */
@@ -267,15 +293,17 @@ input[type='file'] {
 	position: sticky;
 	bottom: 0;
 	display: flex;
-	margin: 16px auto 0;
+	margin: 16px 0 0;
 }
 
 /* Middle: the chat, with the stages scrolling between a fixed header and footer. */
 .panel {
 	display: flex;
 	flex-direction: column;
+	gap: 16px;
 	min-width: 0;
-	height: 100vh;
+	height: calc(100vh - 16px);
+	padding: 16px;
 }
 
 .top {
@@ -283,19 +311,27 @@ input[type='file'] {
 	flex: none;
 	justify-content: space-between;
 	align-items: center;
-	height: 57px;
-	padding: 0 32px;
+	height: 40px;
 }
 
 .logo {
-	font: 600 18px/24px var(--mono);
-	letter-spacing: -0.18px;
+	font: 600 16px/24px var(--mono);
+	letter-spacing: -0.01em;
+}
+
+.credits {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font: 14px/20px var(--mono);
+	letter-spacing: 0;
 }
 
 main {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
+	gap: 16px;
 	min-height: 0;
 }
 
@@ -303,9 +339,8 @@ main {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	gap: 32px;
+	gap: 16px;
 	overflow: auto;
-	padding: 32px;
 }
 
 .stage,
@@ -315,38 +350,47 @@ main {
 	gap: 16px;
 }
 
-.stage.done {
-	gap: 4px;
-}
-
+/* The current stage: its number on the title's baseline. */
 .stage h2 {
 	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	font: 600 32px/36px var(--sans);
+	letter-spacing: -0.03em;
+}
+
+/* A done stage: one row that opens it again. */
+.stage-row {
+	display: flex;
 	align-items: center;
-	gap: 12px;
-	font: 600 15px/22px var(--sans);
-	letter-spacing: -0.075px;
+	gap: 8px;
+	width: 100%;
+	padding: 8px 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
 }
 
-.stage h2 .title {
+.stage-row .title {
 	flex: 1;
-	font-weight: 600;
+	font-size: 16px;
+	line-height: 24px;
+	letter-spacing: -0.01em;
 }
 
-.done h2 .label {
-	color: var(--muted-foreground);
-}
-
-.stack .label + p,
 .stack label + .input {
 	margin-top: -8px;
 }
 
 .input {
-	height: 36px;
-	padding: 0 12px;
-	border: 1px solid var(--border);
+	height: 40px;
+	padding: 0 16px;
+	border: 0;
 	border-radius: 8px;
-	background: var(--card);
+	background: var(--white-2);
 	font: inherit;
 	color: inherit;
 }
@@ -354,9 +398,9 @@ main {
 .bubble {
 	align-self: flex-end;
 	max-width: 400px;
-	padding: 8px 12px;
+	padding: 8px 16px;
 	border-radius: 16px;
-	background: var(--secondary);
+	background: var(--white-2);
 	white-space: pre-wrap;
 }
 
@@ -371,52 +415,60 @@ main {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	padding: 4px 4px 4px 10px;
+	height: 32px;
+	padding: 0 4px 0 8px;
 	border-radius: 8px;
-	background: var(--muted);
+	background: var(--white-2);
+	font-weight: 500;
 }
 
 .file-chip .icon-button {
 	width: 24px;
 	height: 24px;
+	border-radius: 4px;
 }
 
+/* Chat elements: data, results and choices sit on white-2, their text 16px in from the 16px radius. */
 .card {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
 	padding: 16px;
-	border: 1px solid var(--border);
-	border-radius: 16px;
-	background: var(--card);
-}
-
-.parsed {
-	padding: 12px 16px;
 	border: 0;
+	border-radius: 16px;
+	background: var(--white-2);
 }
 
 .facts {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
-	font: 12px/16px var(--mono);
+	gap: 8px;
 }
 
 .facts div {
 	display: flex;
 	justify-content: space-between;
-	gap: 12px;
+	align-items: center;
+	gap: 8px;
 }
 
 .facts dt {
-	color: var(--muted-foreground);
+	font: 12px/16px var(--mono);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+.facts dd {
+	font: 14px/20px var(--mono);
+	letter-spacing: 0;
+	text-align: right;
 }
 
 .cards {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
-	gap: 12px;
+	gap: 8px;
 }
 
 .cards li,
@@ -425,7 +477,6 @@ main {
 }
 
 .cards button {
-	gap: 12px;
 	width: 100%;
 	font: inherit;
 	color: inherit;
@@ -435,49 +486,81 @@ main {
 
 .card .head {
 	display: flex;
+	justify-content: space-between;
 	align-items: center;
 	gap: 8px;
 }
 
-.card .head .title {
-	flex: 1;
+.card .index {
+	font: 600 32px/36px var(--sans);
+	letter-spacing: -0.03em;
+}
+
+.card .name {
+	font: 500 16px/24px var(--sans);
+	letter-spacing: -0.01em;
 }
 
 .badge {
-	align-self: flex-start;
-	padding: 2px 8px;
-	border: 1px solid var(--foreground);
+	padding: 4px 8px;
 	border-radius: 4px;
-	background: var(--foreground);
-	font: 500 11px/16px var(--mono);
-	letter-spacing: 0.44px;
+	background: var(--black);
+	font: 12px/16px var(--mono);
+	letter-spacing: 0.04em;
 	text-transform: uppercase;
-	color: var(--primary-foreground);
+	white-space: nowrap;
+	color: var(--white);
 }
 
 .badge.outline {
-	border-color: var(--border);
+	padding: 3px 7px;
+	border: 1px solid var(--muted);
 	background: none;
-	color: var(--foreground);
+	color: var(--black);
 }
 
+/* What a search read: one row per source, then what it left out. */
+.searched li {
+	display: flex;
+	align-items: flex-start;
+	gap: 16px;
+	padding: 4px 0;
+}
+
+.searched li > span:first-child {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+}
+
+.searched a {
+	display: flex;
+	padding-top: 2px;
+}
+
+/* The detailed data to pick: rows 8px in from the 16px radius, their text 16px. */
 .apis {
 	gap: 0;
-	padding: 0;
-	overflow: hidden;
+	padding: 8px;
+}
+
+.apis legend {
+	float: left;
+	padding: 8px;
 }
 
 .api {
 	display: grid;
-	grid-template-columns: 16px 1fr auto;
+	grid-template-columns: 20px 1fr auto;
 	align-items: center;
-	column-gap: 12px;
-	padding: 8px 16px;
-	border-bottom: 1px solid var(--border);
+	column-gap: 8px;
+	padding: 8px;
+	border-radius: 8px;
 	cursor: pointer;
 }
 
-.api .small {
+.api .title,
+.api .muted {
 	grid-column: 2;
 }
 
@@ -494,66 +577,54 @@ main {
 	display: flex;
 	justify-content: center;
 	align-items: center;
-	width: 16px;
-	height: 16px;
-	border: 1px solid var(--border);
+	width: 20px;
+	height: 20px;
+	border: 1px solid var(--muted);
 	border-radius: 4px;
-	background: var(--card);
+	background: none;
 }
 
 .checkbox[data-checked] {
-	border-color: var(--foreground);
-	background: var(--foreground);
-	color: var(--primary-foreground);
-}
-
-.checkbox .icon {
-	width: 12px;
-	height: 12px;
-}
-
-.total {
-	display: flex;
-	justify-content: space-between;
-	padding: 12px 16px;
-	background: var(--muted);
+	border-color: var(--black);
+	background: var(--black);
+	color: var(--white);
 }
 
 .footer {
 	display: flex;
 	flex: none;
 	flex-direction: column;
-	gap: 12px;
-	padding: 24px 32px;
+	gap: 8px;
 }
 
+/* The composer: buttons 8px in from its 16px radius, the text 16px. */
 .composer {
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
-	padding: 12px;
-	border: 1px solid var(--card);
+	gap: 8px;
+	padding: 8px;
 	border-radius: 16px;
-	background: var(--card);
+	background: var(--white-2);
 }
 
 .composer textarea {
-	min-height: 20px;
-	padding: 0;
+	min-height: 40px;
+	padding: 8px;
 	border: 0;
 	background: none;
-	font: inherit;
+	font: 16px/24px var(--sans);
+	letter-spacing: -0.01em;
 	color: inherit;
 	resize: none;
 	field-sizing: content;
 }
 
-.composer textarea:focus-visible {
-	outline: 0;
+.composer textarea::placeholder {
+	color: var(--muted);
 }
 
-.composer:focus-within {
-	border-color: var(--muted-foreground);
+.composer textarea:focus-visible {
+	outline: 0;
 }
 
 .actions,
@@ -563,39 +634,40 @@ main {
 	gap: 8px;
 }
 
-.actions .mono,
-.next .mono {
+.actions .label,
+.next .label {
 	flex: 1;
 }
 
 .context {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 8px;
 }
 
 .context li {
 	display: flex;
 	align-items: flex-start;
 	gap: 8px;
-	padding: 6px 4px 6px 10px;
-	border-left: 2px solid var(--muted-foreground);
-	border-radius: 4px;
-	background: var(--muted);
+	padding: 4px 4px 4px 8px;
+	border-radius: 8px;
+	background: var(--white);
 }
 
 .context blockquote {
 	flex: 1;
 	margin: 0;
+	padding-top: 2px;
 	white-space: pre-wrap;
 }
 
 .context .icon-button {
 	width: 24px;
 	height: 24px;
+	border-radius: 4px;
 }
 
-/* Buttons: primary, outline and secondary; ghost and outline icon buttons. */
+/* Buttons: primary, outline, secondary and ghost, 32px high; icon buttons in the same three fills. */
 .button,
 .icon-button {
 	display: inline-flex;
@@ -603,35 +675,37 @@ main {
 	justify-content: center;
 	align-items: center;
 	gap: 8px;
-	border: 1px solid transparent;
+	border: 0;
 	border-radius: 8px;
+	background: none;
 	font: 500 14px/20px var(--sans);
-	color: var(--foreground);
+	color: var(--black);
+	text-decoration: none;
 	cursor: pointer;
 }
 
 .button {
-	height: 36px;
+	height: 32px;
 	padding: 0 16px;
 }
 
 .button.sm {
-	height: 28px;
-	padding: 0 12px;
+	height: 24px;
+	padding: 0 8px;
+	border-radius: 4px;
 }
 
 .primary {
-	background: var(--foreground);
-	color: var(--primary-foreground);
+	background: var(--black);
+	color: var(--white);
 }
 
 .outline {
-	border-color: var(--border);
-	background: var(--card);
+	border: 1px solid var(--muted);
 }
 
 .secondary {
-	background: var(--secondary);
+	background: var(--white-2);
 }
 
 .icon-button {
@@ -640,8 +714,8 @@ main {
 	padding: 0;
 }
 
-.ghost {
-	background: none;
+.icon-button.muted {
+	color: var(--muted);
 }
 
 :disabled {
@@ -659,55 +733,41 @@ main {
 .stepper {
 	display: flex;
 	flex-direction: column;
-	align-items: center;
-	gap: 28px;
-	padding: 8px 4px;
-}
-
-/* 28px apart: 8px, a 12px line, 8px. */
-.stepper li {
-	position: relative;
+	gap: 8px;
 }
 
 .stepper button {
 	display: flex;
 	justify-content: center;
 	align-items: center;
-	width: 24px;
-	height: 24px;
-	border: 1px solid var(--border);
-	border-radius: 4px;
-	background: var(--card);
-	font: 500 11px/16px var(--mono);
-	color: var(--muted-foreground);
+	width: 32px;
+	height: 32px;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	font: 12px/16px var(--mono);
+	letter-spacing: 0.04em;
+	color: var(--muted);
 	cursor: pointer;
 }
 
-.stepper li + li::before {
-	position: absolute;
-	top: -20px;
-	left: 50%;
-	width: 1px;
-	height: 12px;
-	background: var(--border);
-	content: '';
+.stepper button:disabled {
+	opacity: 1;
 }
 
 .stepper .done {
-	border-color: var(--secondary);
-	background: var(--secondary);
-	color: var(--foreground);
+	background: var(--white-2);
+	color: var(--black);
 }
 
 .stepper [aria-current] {
-	border-color: var(--foreground);
-	background: var(--foreground);
-	color: var(--primary-foreground);
+	background: var(--black);
+	color: var(--white);
 }
 
 :focus-visible,
 .icon-button:focus-within {
-	outline: 2px solid var(--foreground);
+	outline: 2px solid var(--black);
 	outline-offset: 2px;
 }
 
@@ -715,20 +775,31 @@ main {
 	outline: 0;
 }
 
-/* Every control darkens on hover; last in the file so it wins over each control's own background. */
+/* Hover: on white a control takes white-2; on white-2 it takes white; fills and outlines darken. Last in the file so it wins. */
 .ghost:not(:disabled):hover,
-.outline:not(:disabled):hover,
-.secondary:not(:disabled):hover,
-.segmented button:not([data-pressed]):hover,
-.stepper button:not([aria-current]):hover,
-.candidates button:hover,
-button.card:hover,
-.api:hover {
-	background: var(--hover);
+.candidates button:not([aria-current]):hover {
+	background: var(--white-2);
 }
 
-.primary:not(:disabled):hover {
-	background: #333331;
+:is(.card, .composer, .file-chip, .context) .ghost:not(:disabled):hover,
+.segmented button:not([data-pressed]):hover,
+.api:hover {
+	background: var(--white);
+}
+
+.outline:not(:disabled):hover {
+	border-color: var(--black);
+}
+
+.primary:not(:disabled):hover,
+.secondary:not(:disabled):hover,
+.stepper button:not(:disabled):hover {
+	opacity: 0.8;
+}
+
+.stage-row:hover .title,
+button.card:hover .name {
+	text-decoration: underline;
 }
 
 @media (max-width: 60rem) {
