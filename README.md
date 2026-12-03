@@ -3,7 +3,8 @@
 ## Local development
 
 ```sh
-cp .env.example .env        # then adjust; secrets are files in KEYS_DIR (default ./.keys)
+npm install
+cp .env.example .env        # then adjust; secrets are files in KEYS_DIR
 docker compose up -d        # MySQL 8.4 on 127.0.0.1
 npm run dev                 # provision + migrate, then database, api and back in watch mode on http://localhost:8020
 ```
