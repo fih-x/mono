@@ -3,7 +3,7 @@ name: cd
 on:
   push:
     branches: [main]
-    paths: ['*/Dockerfile', 'database/src/**', 'database/migrations/**', 'api/src/**', 'back/src/**', 'front/src/**', 'landing/src/**', 'landing/style.css', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']
+    paths: ['*/Dockerfile', 'database/src/**', 'database/migrations/**', 'api/src/**', 'back/src/**', 'front/src/**', 'globe/src/**', 'landing/src/**', 'landing/style.css', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
