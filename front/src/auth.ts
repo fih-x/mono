@@ -5,11 +5,13 @@ function base64url(bytes: Uint8Array): string {
 	return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
-// The region page keeps its own document and token, so it is its own redirect URI; every other page signs in through /app/callback.
+// The region page and the globe keep their own document and token, so each is its own redirect URI (the globe's document
+// alone allows the map tile host); every other page signs in through /app/callback.
 const REGION_PATH = '/app/region';
+const GLOBE_PATH = '/app/globe';
 
 function redirectUri(): string {
-	return `${location.origin}${location.pathname === REGION_PATH ? REGION_PATH : '/app/callback'}`;
+	return `${location.origin}${location.pathname === REGION_PATH || location.pathname === GLOBE_PATH ? location.pathname : '/app/callback'}`;
 }
 
 export async function challengeFor(verifier: string): Promise<string> {
@@ -31,7 +33,7 @@ export async function exchange(): Promise<string> {
 	const params = new URLSearchParams(location.search);
 	const { verifier, state, returnTo, hash } = JSON.parse(sessionStorage.getItem(PKCE_KEY)!);
 	sessionStorage.removeItem(PKCE_KEY);
-	history.replaceState(null, '', `${returnTo}${hash}`);
+	history.replaceState(null, '', location.pathname === GLOBE_PATH ? GLOBE_PATH : `${returnTo}${hash}`);
 	if (params.get('state') !== state || !params.has('code')) throw new Error('OAuth callback rejected');
 	const res = await fetch('/api/oauth/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code: params.get('code')!, redirect_uri: redirectUri(), client_id: CLIENT_ID, code_verifier: verifier }) });
 	if (!res.ok) throw new Error(`Token request failed: ${res.status}`);
