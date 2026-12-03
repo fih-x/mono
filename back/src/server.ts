@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { extname, resolve } from 'node:path';
-import { proxy } from './proxy.ts';
+import { proxy, trustedProxies } from './proxy.ts';
 import { serveStatic } from './static.ts';
 
 const LANDING_ROOT = resolve(import.meta.dirname, '../../landing/dist');
@@ -14,12 +14,12 @@ const SECURITY_HEADERS = {
 // Only the globe document may fetch map tiles from OpenFreeMap; every other page keeps the strict policy.
 const GLOBE_CSP = SECURITY_HEADERS['Content-Security-Policy'].replace("connect-src 'self'", "connect-src 'self' https://tiles.openfreemap.org");
 
-export function createBack(productName: string, api: URL): Server {
+export function createBack(productName: string, api: URL, trusted = trustedProxies('')): Server {
 	return createServer((req, res) => {
 		for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
 		const pathname = req.url!.split('?')[0]!;
 		if (pathname === '/api' || pathname.startsWith('/api/')) {
-			proxy(api, req, res);
+			proxy(api, req, res, trusted);
 			return;
 		}
 		if (req.method !== 'GET' && req.method !== 'HEAD') {

@@ -2,6 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request, type IncomingMessage, type OutgoingHttpHeaders, type Server } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
+import { trustedProxies } from '../src/proxy.ts';
 import { createBack } from '../src/server.ts';
 
 const SEEN: { req: IncomingMessage; body: string }[] = [];
@@ -44,6 +45,17 @@ test('requests and responses pass through; forwarded headers are set by back', a
 	assert.deepEqual([req.headers.cookie, req.headers['content-length'], req.headers['transfer-encoding']], ['s=1', '5', undefined]);
 	assert.equal(req.headers['x-forwarded-for'], '127.0.0.1');
 	assert.deepEqual([req.headers['x-forwarded-port'], req.headers.forwarded, req.headers['x-real-ip']], [undefined, undefined, undefined]);
+});
+
+test('behind a trusted proxy, api gets the address that proxy appended; anything else gets the peer', async () => {
+	const behind = createBack('Test Name', new URL(`http://127.0.0.1:${(API.address() as AddressInfo).port}`), trustedProxies('10.0.0.0/8, 127.0.0.1'));
+	await listen(behind);
+	SEEN.length = 0;
+	for (const forwarded of ['6.6.6.6, 203.0.113.7', 'not-an-address']) await send(behind, '/api/echo', { 'x-forwarded-for': forwarded }, Buffer.alloc(0));
+	behind.close();
+	assert.deepEqual(['10.0.0.1', '10.0.0.2', '::1'].map((address) => trustedProxies('10.0.0.1, ::1').check(address, address.includes(':') ? 'ipv6' : 'ipv4')), [true, false, true]);
+	await send(back, '/api/echo', { 'x-forwarded-for': '203.0.113.7' }, Buffer.alloc(0));
+	assert.deepEqual(SEEN.map(({ req }) => req.headers['x-forwarded-for']), ['203.0.113.7', '127.0.0.1', '127.0.0.1']);
 });
 
 test('bodies over 1 MiB get 413 and never reach api', async () => {
