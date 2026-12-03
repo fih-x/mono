@@ -18,7 +18,7 @@ function selectedText(container: Element | null): string {
 }
 
 // The candidates the search found, over the map; picking one shows it.
-function CandidateList({ candidates, selected, onSelect }: { candidates: Candidate[]; selected: Candidate; onSelect: (candidate: Candidate) => void }) {
+export function CandidateList({ candidates, selected, onSelect }: { candidates: Candidate[]; selected?: Candidate; onSelect: (candidate: Candidate) => void }) {
 	return (
 		<nav className="candidates" aria-labelledby="candidates-title">
 			<div className="head"><h3 id="candidates-title" className="label">Candidates</h3><span className="mono">{candidates.length}</span></div>
@@ -26,7 +26,7 @@ function CandidateList({ candidates, selected, onSelect }: { candidates: Candida
 				{candidates.map((candidate) => (
 					<li key={candidate.id}>
 						<button type="button" aria-current={candidate === selected ? 'true' : undefined} onClick={() => onSelect(candidate)}>
-							<span className="label">{candidate.index}</span><span className="name">{candidate.name}</span><span className="mono muted">{candidate.score}</span>
+							<span className="label muted">{candidate.index}</span><span className="name">{candidate.name}</span><span className="mono muted">{candidate.score}</span>
 						</button>
 					</li>
 				))}

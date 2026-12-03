@@ -3,7 +3,7 @@ import { Input } from '@base-ui/react/input';
 import { useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { CandidateView } from './components/Candidates.tsx';
+import { CandidateList, CandidateView } from './components/Candidates.tsx';
 import { Icon } from './components/Icon.tsx';
 import { Facts, Stage, Thread } from './components/Primitives.tsx';
 import { EXAMPLE, EXAMPLE_INPUT } from './example.ts';
@@ -59,8 +59,8 @@ function RegionPage() {
 	];
 	const next = [
 		{ hint: told ? `${DATA.parsed.length} requirements · ${files[0]!.length} files` : 'region and requirements', action: <button form="requirements" className="button primary">Continue to fuzzy search <Icon name="arrow-right" /></button> },
-		{ hint: `${sources.length} sources selected · CHF ${total}`, action: <button type="button" className="button primary" onClick={() => setStage(2)}>{total > 0 ? <>Pay CHF {total} and run deep search <Icon name="lock" /></> : <>Run deep search <Icon name="arrow-right" /></>}</button> },
-		{ hint: `${DATA.deep.findings.length} of ${DATA.candidates.length} candidates done`, action: <button type="button" className="button primary" onClick={() => open(DATA.candidates[0]!.id)}>Open candidate {DATA.candidates[0]!.index} <Icon name="arrow-right" /></button> },
+		{ hint: '', action: <button type="button" className="button primary" onClick={() => setStage(2)}>{total > 0 ? <>Pay CHF {total} and run deep search <Icon name="lock" /></> : <>Run deep search <Icon name="arrow-right" /></>}</button> },
+		{ hint: '', action: <button type="button" className="button primary" onClick={() => open(DATA.candidates[0]!.id)}>Open candidate {DATA.candidates[0]!.index} <Icon name="arrow-right" /></button> },
 		{ hint: '', action: <button type="button" className="button outline" disabled>Download report <Icon name="file-text" /></button> },
 	][current]!;
 	return (
@@ -166,7 +166,7 @@ function RegionPage() {
 				</ol>,
 				RAIL,
 			)}
-			{createPortal(selected === undefined ? null : <CandidateView candidate={selected} candidates={DATA.candidates} report={DATA.reports.find((report) => report.candidate === selected.id)} onSelect={setSelected} onClose={() => setSelected(undefined)} onQuote={(text) => setContext([...context, { candidate: selected.name, text }])} />, OVERLAY)}
+			{createPortal(selected === undefined ? (current < 1 ? null : <CandidateList candidates={DATA.candidates} onSelect={(picked) => open(picked.id)} />) : <CandidateView candidate={selected} candidates={DATA.candidates} report={DATA.reports.find((report) => report.candidate === selected.id)} onSelect={setSelected} onClose={() => setSelected(undefined)} onQuote={(text) => setContext([...context, { candidate: selected.name, text }])} />, OVERLAY)}
 		</>
 	);
 }
