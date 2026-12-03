@@ -8,20 +8,17 @@ const AUTH = { authorization: `Bearer ${'a'.repeat(43)}` };
 const EMAIL = 'email-sentinel@example.com';
 const ACCOUNT = { id: '7', email: EMAIL, display_name: 'Ada', created_at: '2026-01-01 00:00:00' };
 const IDENTITY = { provider: 'github', created_at: '2026-01-01 00:00:00' };
-const PASSKEY = { credential_id: 'AbC', created_at: '2026-01-02 00:00:00', last_used_at: null };
 
 const utc = (msAgo: number) => new Date(Date.now() - msAgo).toISOString().slice(0, 19).replace('T', ' ');
 
 // Answers each statement by the table it reads or writes; logs are captured.
-function setup(authTime = '2026-01-01 00:00:00', passkeysDeleted = 1) {
+function setup(authTime = '2026-01-01 00:00:00') {
 	const statements: Statement[] = [];
 	const lines: string[] = [];
 	const answer = (sql: string): Result => {
 		if (sql.includes('FROM access_tokens')) return { rows: [{ account_id: '7', auth_time: authTime }] };
 		if (sql.includes('FROM accounts')) return { rows: [ACCOUNT] };
 		if (sql.includes('FROM identities')) return { rows: [IDENTITY] };
-		if (sql.startsWith('DELETE FROM passkeys')) return { affectedRows: passkeysDeleted };
-		if (sql.includes('FROM passkeys')) return { rows: [PASSKEY] };
 		return { affectedRows: 1 };
 	};
 	const db: Db = async (batch) => {
@@ -32,7 +29,7 @@ function setup(authTime = '2026-01-01 00:00:00', passkeysDeleted = 1) {
 	return { app, statements, lines };
 }
 
-test('GET returns the caller account with identities and passkeys, dates in ISO 8601', async () => {
+test('GET returns the caller account with identities, dates in ISO 8601', async () => {
 	const { app, statements } = setup();
 	assert.equal((await app.inject({ url: '/api/account' })).statusCode, 401);
 	assert.deepEqual((await app.inject({ url: '/api/account', headers: AUTH })).json(), {
@@ -41,7 +38,6 @@ test('GET returns the caller account with identities and passkeys, dates in ISO 
 		name: 'Ada',
 		createdAt: '2026-01-01T00:00:00Z',
 		identities: [{ provider: 'github', createdAt: '2026-01-01T00:00:00Z' }],
-		passkeys: [{ id: 'AbC', createdAt: '2026-01-02T00:00:00Z', lastUsedAt: null }],
 	});
 	assert.ok(statements.slice(1).every((statement) => statement.params[0] === '7'));
 });
@@ -74,16 +70,4 @@ test('DELETE needs a sign-in under 10 minutes old, then deletes the account row 
 	assert.equal(response.statusCode, 204);
 	assert.match(String(response.headers['set-cookie']), /^__Host-session=;.*Expires=Thu, 01 Jan 1970/);
 	assert.deepEqual(fresh.statements.filter((statement) => statement.sql.startsWith('DELETE')), [{ sql: 'DELETE FROM accounts WHERE id = ?', params: ['7'] }]);
-});
-
-test('a passkey is deleted only for its own account and never the last one', async () => {
-	const deletePasskey = async (id: string, deleted: number) => {
-		const { app, statements } = setup(undefined, deleted);
-		const response = await app.inject({ method: 'DELETE', url: `/api/account/passkeys/${id}`, headers: AUTH });
-		assert.deepEqual(statements.at(-1)?.params, [id, '7', '7']);
-		return response.statusCode;
-	};
-	assert.equal(await deletePasskey('AbC', 1), 204);
-	assert.equal(await deletePasskey('AbC', 0), 409);
-	assert.equal(await deletePasskey('other-account-key', 0), 404);
 });
