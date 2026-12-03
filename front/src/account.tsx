@@ -2,11 +2,13 @@ import { Suspense, use, useState, useSyncExternalStore, type FormEvent } from 'r
 import { createRoot } from 'react-dom/client';
 import { deleteAccount, rename, signOut } from './actions.ts';
 import { getJson, SESSION } from './api.ts';
-import { loadApiKeys } from './api-keys.ts';
+import type { ApiKey } from './api-keys.ts';
 import { exchange } from './auth.ts';
 import { ApiKeys } from './components/ApiKeys.tsx';
+import { ReportList, ReportView } from './components/Reports.tsx';
 import { Search } from './components/Search.tsx';
-import { checkout, loadCredits, SectionBoundary, type CreditsData } from './credits.ts';
+import { checkout, SectionBoundary, type CreditsData } from './credits.ts';
+import { loadView } from './views.ts';
 
 interface Account {
 	email: string;
@@ -18,9 +20,6 @@ interface Account {
 // Fetched before React mounts, so the account renders without effects or Suspense.
 SESSION.token = await exchange();
 const ACCOUNT = await getJson<Account>('/api/account');
-// Credits and API keys load while the page renders and show up under Suspense.
-const CREDITS = loadCredits();
-const API_KEYS = loadApiKeys();
 
 function date(iso: string): string {
 	return new Date(iso).toLocaleDateString();
@@ -48,7 +47,8 @@ function Credits({ data }: { data: Promise<CreditsData> }) {
 	);
 }
 
-function AccountPage() {
+// Credits and API keys load on every entry into the account view and show up under Suspense.
+function AccountPage({ credits, apiKeys }: { credits: Promise<CreditsData>; apiKeys: Promise<ApiKey[]> }) {
 	const [name, setName] = useState(ACCOUNT.name);
 	const [draft, setDraft] = useState(ACCOUNT.name ?? '');
 	async function save(event: FormEvent) {
@@ -64,10 +64,10 @@ function AccountPage() {
 				<dt>Email</dt><dd>{ACCOUNT.email}</dd>
 				<dt>Member since</dt><dd>{date(ACCOUNT.createdAt)}</dd>
 			</dl>
-			<SectionBoundary><Suspense><Credits data={CREDITS} /></Suspense></SectionBoundary>
+			<SectionBoundary><Suspense><Credits data={credits} /></Suspense></SectionBoundary>
 			<h2>Linked identities</h2>
 			<ul>{ACCOUNT.identities.map((identity) => <li key={identity.provider}>{identity.provider}, linked {date(identity.createdAt)}</li>)}</ul>
-			<SectionBoundary><Suspense><ApiKeys data={API_KEYS} /></Suspense></SectionBoundary>
+			<SectionBoundary><Suspense><ApiKeys data={apiKeys} /></Suspense></SectionBoundary>
 			<h2>Edit profile</h2>
 			<form onSubmit={save}>
 				<label>Name <input name="name" maxLength={64} required value={draft} onChange={(event) => setDraft(event.target.value)} /></label>
@@ -87,10 +87,18 @@ function subscribe(onChange: () => void): () => void {
 // The URL hash picks the view, so the in-memory token survives switching between them.
 function App() {
 	const hash = useSyncExternalStore(subscribe, () => location.hash);
+	const view = loadView(hash);
 	return (
 		<>
-			<nav><a href="#">Account</a> <a href="#search">Search</a></nav>
-			{hash === '#search' ? <Search /> : <AccountPage />}
+			<nav><a href="#">Account</a> <a href="#search">Search</a> <a href="#reports">Reports</a></nav>
+			<SectionBoundary key={hash}>
+				<Suspense>
+					{view.name === 'search' ? <Search />
+						: view.name === 'reports' ? <ReportList data={view.reports} />
+						: view.name === 'report' ? <ReportView data={view.report} />
+						: <AccountPage credits={view.credits} apiKeys={view.apiKeys} />}
+				</Suspense>
+			</SectionBoundary>
 		</>
 	);
 }
