@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { globeFrames } from '../src/globe.ts';
+import { globeFrames, shade } from '../src/globe.ts';
 
 const HTML = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
 
@@ -27,4 +27,13 @@ test('the globe steps once per frame within a one-frame clip, and reduced motion
 	assert.match(css, new RegExp(`\\.globe \\{[^}]*height: ${globeFrames()[0]!.split('\n').length}em;`));
 	assert.match(css, new RegExp(`steps\\(${globeFrames().length}\\) infinite`));
 	assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{\s*animation: none !important;\s*transition: none !important;/);
+});
+
+test('lit cells carry less ink than shaded ones, land always more than sea, and the top and bottom rows stay blank', () => {
+	const INK = ' .:-=+*#%@';
+	const ink = (land: boolean, light: number) => INK.indexOf(shade(land, light));
+	const lights = [0, 0.25, 0.5, 0.75, 1];
+	assert.ok(ink(true, 1) < ink(true, 0) && ink(false, 1) < ink(false, 0));
+	assert.ok(Math.min(...lights.map((light) => ink(true, light))) > Math.max(...lights.map((light) => ink(false, light))));
+	for (const frame of globeFrames()) assert.deepEqual([frame.split('\n')[0]!.trim(), frame.split('\n').at(-1)!.trim()], ['', '']);
 });
