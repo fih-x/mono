@@ -36,36 +36,36 @@ test('a flow cookie from another provider creates nothing', async () => {
 test('a provider error callback clears the flow cookie and goes to sign-in', async () => {
 	const { callback, statements } = await signup(CREATED, undefined, 'google', 'error=access_denied');
 	assert.equal(callback.headers.location, '/app/sign-in?error=provider_error');
-	assert.match(String(callback.headers['set-cookie']), /^__Host-mono_oauth=;.*Expires=Thu, 01 Jan 1970/);
+	assert.match(String(callback.headers['set-cookie']), /^__Host-oauth=;.*Expires=Thu, 01 Jan 1970/);
 	assert.equal(statements.length, 0);
 });
 
 test('signup creates account and identity, starts a session, and logs no secrets', async () => {
 	const { start, callback, statements, log } = await signup(CREATED);
-	assert.match(String(start.headers['set-cookie']), /^__Host-mono_oauth=google\.start\.[\w-]{43}\.[\w-]{43}; Max-Age=600; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
+	assert.match(String(start.headers['set-cookie']), /^__Host-oauth=google\.start\.[\w-]{43}\.[\w-]{43}; Max-Age=600; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
 	assert.equal(callback.headers.location, '/app/security');
 	assert.deepEqual(statements.map((statement) => statement.params), [['a@x.test'], ['google', 'g1'], [statements[2]?.params[0] ?? '', '7', 'enroll']]);
-	assert.match(String(callback.headers['set-cookie']), /__Host-mono_session=[\w-]{43}; Max-Age=600;/);
-	for (const secret of ['CODE_SENTINEL', 'a@x.test', 'provider-token', 'mono_oauth=']) assert.ok(!log.includes(secret), secret);
+	assert.match(String(callback.headers['set-cookie']), /__Host-session=[\w-]{43}; Max-Age=600;/);
+	for (const secret of ['CODE_SENTINEL', 'a@x.test', 'provider-token', '__Host-oauth=']) assert.ok(!log.includes(secret), secret);
 });
 
 test('an existing identity or email is sent to sign-in without a session', async () => {
 	const { callback, statements } = await signup({ ok: false, code: 'ER_DUP_ENTRY', statement: 1 });
 	assert.equal(callback.headers.location, '/app/sign-in?error=account_exists');
 	assert.equal(statements.length, 2);
-	assert.doesNotMatch(String(callback.headers['set-cookie']), /__Host-mono_session=[^;]/);
+	assert.doesNotMatch(String(callback.headers['set-cookie']), /__Host-session=[^;]/);
 });
 
 test('recovery with an unknown identity creates nothing and signs nobody in', async () => {
 	const { callback, statements } = await signup({ ok: true, results: [{ rows: [] }] }, undefined, 'google', undefined, 'recover');
 	assert.equal(callback.headers.location, '/app/sign-in?error=no_account');
 	assert.deepEqual(statements.map((statement) => statement.params), [['google', 'g1']]);
-	assert.doesNotMatch(String(callback.headers['set-cookie']), /__Host-mono_session=[^;]/);
+	assert.doesNotMatch(String(callback.headers['set-cookie']), /__Host-session=[^;]/);
 });
 
 test('recovery of a known identity gives only an enrollment session, found by provider identity and never by email', async () => {
 	const { start, callback, statements } = await signup({ ok: true, results: [{ rows: [{ account_id: '7' }] }] }, undefined, 'google', undefined, 'recover');
-	assert.match(String(start.headers['set-cookie']), /^__Host-mono_oauth=google\.recover\./);
+	assert.match(String(start.headers['set-cookie']), /^__Host-oauth=google\.recover\./);
 	assert.equal(callback.headers.location, '/app/security');
 	assert.deepEqual(statements.map((statement) => statement.params.slice(1)), [['g1'], ['7', 'enroll']]);
 	assert.match(String(statements[0]?.sql), /FROM identities WHERE provider = \? AND subject = \?$/);

@@ -20,21 +20,21 @@ beforeEach(() => {
 		fetch: async (url: string, init: RequestInit) => {
 			PAGE.bodies.push(JSON.parse(init.body as string));
 			if (url.endsWith('/options')) return Response.json({ challenge: 'AQID', user: { id: 'AQID' }, excludeCredentials: [] }, { status: PAGE.optionsStatus });
-			return new Response(PAGE.verifyStatus === 204 ? null : JSON.stringify({ redirect: '/api/oauth/authorize?client_id=mono-front' }), { status: PAGE.verifyStatus });
+			return new Response(PAGE.verifyStatus === 204 ? null : JSON.stringify({ redirect: '/api/oauth/authorize?client_id=front' }), { status: PAGE.verifyStatus });
 		},
 	});
 });
 
 test('sign-in sends the passkey with the received authorize query and follows the redirect', async () => {
 	PAGE.verifyStatus = 200;
-	assert.equal(await signInWithPasskey('client_id=mono-front&state=s'), true);
-	assert.deepEqual(PAGE.bodies[1], { response: ASSERTION_JSON, authorize: 'client_id=mono-front&state=s' });
-	assert.equal(PAGE.assigned, '/api/oauth/authorize?client_id=mono-front');
+	assert.equal(await signInWithPasskey('client_id=front&state=s'), true);
+	assert.deepEqual(PAGE.bodies[1], { response: ASSERTION_JSON, authorize: 'client_id=front&state=s' });
+	assert.equal(PAGE.assigned, '/api/oauth/authorize?client_id=front');
 });
 
 test('a rejected passkey does not navigate', async () => {
 	PAGE.verifyStatus = 500;
-	assert.equal(await signInWithPasskey('client_id=mono-front'), false);
+	assert.equal(await signInWithPasskey('client_id=front'), false);
 	assert.equal(PAGE.assigned, '');
 });
 

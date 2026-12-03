@@ -12,7 +12,7 @@ test('session cookie is __Host-, HttpOnly, Secure, SameSite=Lax and only its has
 	app.get('/test/session', async (_request, reply) => startSession(db, reply, '7', 'full').then(() => ({})));
 	const response = await app.inject({ method: 'GET', url: '/test/session' });
 	const header = String(response.headers['set-cookie']);
-	assert.match(header, /^__Host-mono_session=[\w-]{43}; Max-Age=604800; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
+	assert.match(header, /^__Host-session=[\w-]{43}; Max-Age=604800; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
 	const token = header.split(/[=;]/)[1] ?? '';
 	assert.deepEqual(statements[0]?.params, [hashToken(token), '7', 'full']);
 });
@@ -30,14 +30,14 @@ test('sign-out rejects a foreign or missing Origin before touching the session',
 	const { db, statements } = fakeDb();
 	const app = buildApp(TEST_CONFIG, db, { write() {} });
 	for (const headers of [{ origin: 'https://evil.test' }, {}]) {
-		const response = await app.inject({ method: 'POST', url: '/api/auth/sign-out', headers: { ...headers, cookie: '__Host-mono_session=t' } });
+		const response = await app.inject({ method: 'POST', url: '/api/auth/sign-out', headers: { ...headers, cookie: '__Host-session=t' } });
 		assert.equal(response.statusCode, 403);
 	}
 	assert.equal(statements.length, 0);
-	const response = await app.inject({ method: 'POST', url: '/api/auth/sign-out', headers: { origin: TEST_CONFIG.publicOrigin, cookie: '__Host-mono_session=t' } });
+	const response = await app.inject({ method: 'POST', url: '/api/auth/sign-out', headers: { origin: TEST_CONFIG.publicOrigin, cookie: '__Host-session=t' } });
 	assert.equal(response.statusCode, 204);
 	assert.deepEqual(statements[0]?.params, [hashToken('t')]);
-	assert.match(String(response.headers['set-cookie']), /^__Host-mono_session=; Max-Age=0; Path=\/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax$/);
+	assert.match(String(response.headers['set-cookie']), /^__Host-session=; Max-Age=0; Path=\/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax$/);
 });
 
 test('sign-out revokes the presented access token', async () => {

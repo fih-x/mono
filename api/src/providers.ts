@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 export type ProviderName = 'google' | 'github';
-type ProviderClient = { clientId: string; clientSecret: string; redirectUri: string };
+type ProviderClient = { clientId: string; clientSecret: string; redirectUri: string; userAgent: string };
 type Profile = { subject: string; email: string };
 
 const PROVIDERS = {
@@ -49,7 +49,7 @@ export async function fetchProfile(provider: ProviderName, client: ProviderClien
 	});
 	const token = (await response.json()) as { access_token?: string };
 	if (token.access_token === undefined) return null;
-	return provider === 'google' ? googleProfile(token.access_token) : githubProfile(token.access_token);
+	return provider === 'google' ? googleProfile(token.access_token) : githubProfile(token.access_token, client.userAgent);
 }
 
 async function googleProfile(accessToken: string): Promise<Profile | null> {
@@ -57,8 +57,8 @@ async function googleProfile(accessToken: string): Promise<Profile | null> {
 	return info.email_verified ? { subject: info.sub, email: info.email } : null;
 }
 
-async function githubProfile(accessToken: string): Promise<Profile | null> {
-	const headers = { authorization: `Bearer ${accessToken}`, accept: 'application/vnd.github+json', 'user-agent': 'mono' };
+async function githubProfile(accessToken: string, userAgent: string): Promise<Profile | null> {
+	const headers = { authorization: `Bearer ${accessToken}`, accept: 'application/vnd.github+json', 'user-agent': userAgent };
 	const user = (await getJson('https://api.github.com/user', headers)) as { id: number };
 	const emails = (await getJson('https://api.github.com/user/emails', headers)) as { email: string; primary: boolean; verified: boolean }[];
 	const primary = emails.find((entry) => entry.primary && entry.verified);

@@ -10,7 +10,7 @@ test('base64url round-trips every byte value', () => {
 });
 
 test('options carry the challenge, user id and excluded credential ids as bytes', () => {
-	const json = { rp: { name: 'mono' }, pubKeyCredParams: [], challenge: 'AQID', user: { id: 'BAU', name: 'a', displayName: '' }, excludeCredentials: [{ id: 'Bg', type: 'public-key' }] };
+	const json = { rp: { name: 'example' }, pubKeyCredParams: [], challenge: 'AQID', user: { id: 'BAU', name: 'a', displayName: '' }, excludeCredentials: [{ id: 'Bg', type: 'public-key' }] };
 	const options = creationOptions(json);
 	assert.deepEqual([options.challenge, options.user.id, options.excludeCredentials![0]!.id].map((buffer) => [...new Uint8Array(buffer as ArrayBuffer)]), [[1, 2, 3], [4, 5], [6]]);
 	assert.deepEqual([...new Uint8Array(requestOptions({ challenge: 'AQID' }).challenge as ArrayBuffer)], [1, 2, 3]);

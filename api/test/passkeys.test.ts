@@ -6,7 +6,7 @@ import { softAuthenticator } from './authenticator.ts';
 import { TEST_CONFIG } from './helpers.ts';
 
 const NOW = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
-const HEADERS = { origin: TEST_CONFIG.publicOrigin, cookie: '__Host-mono_session=t' };
+const HEADERS = { origin: TEST_CONFIG.publicOrigin, cookie: '__Host-session=t' };
 
 // A database whose `scope` session belongs to `session.account`, was created at `sessionCreated` and can be consumed. Challenges honour the
 // account binding and expiry clauses only when the SQL contains them; `clock.seconds` stands in for NOW().
@@ -41,7 +41,7 @@ function passkeyApp(sessionCreated: string, scope = 'full') {
 test('registration options require user verification and bind the challenge to the session account', async () => {
 	const { post, statements } = passkeyApp(NOW());
 	const options = (await post('/api/auth/passkeys/register/options')).json();
-	assert.deepEqual([options.rp.id, options.authenticatorSelection.residentKey, options.authenticatorSelection.userVerification], ['mono.test', 'required', 'required']);
+	assert.deepEqual([options.rp.id, options.authenticatorSelection.residentKey, options.authenticatorSelection.userVerification], ['example.test', 'required', 'required']);
 	const insert = statements.find((statement) => statement.sql.startsWith('INSERT INTO webauthn_challenges'));
 	assert.deepEqual(insert?.params, [options.challenge, '7']);
 });
@@ -50,7 +50,7 @@ test('a fresh session registers a software passkey once; replaying, forging, mal
 	const { post, statements, lines } = passkeyApp(NOW());
 	const authenticator = softAuthenticator(TEST_CONFIG.publicOrigin);
 	const options = (await post('/api/auth/passkeys/register/options')).json();
-	assert.deepEqual([options.rp.id, options.authenticatorSelection.userVerification], ['mono.test', 'required']);
+	assert.deepEqual([options.rp.id, options.authenticatorSelection.userVerification], ['example.test', 'required']);
 	const response = authenticator.register(options.challenge);
 	assert.equal((await post('/api/auth/passkeys/register/verify', { response })).statusCode, 204);
 	const insert = statements.find((statement) => statement.sql.startsWith('INSERT INTO passkeys'));
@@ -74,7 +74,7 @@ test('an enrollment session of any age registers exactly one passkey, even concu
 	const responses = [first.register((await post('/api/auth/passkeys/register/options')).json().challenge), second.register((await post('/api/auth/passkeys/register/options')).json().challenge)];
 	const results = await Promise.all(responses.map((response) => post('/api/auth/passkeys/register/verify', { response })));
 	assert.deepEqual(results.map((result) => result.statusCode).sort(), [204, 403]);
-	assert.match(String(results.find((result) => result.statusCode === 204)?.headers['set-cookie']), /^__Host-mono_session=; Max-Age=0/);
+	assert.match(String(results.find((result) => result.statusCode === 204)?.headers['set-cookie']), /^__Host-session=; Max-Age=0/);
 	assert.equal(passkeys.size, 1);
 	assert.equal((await post('/api/auth/passkeys/register/options')).statusCode, 403);
 });
@@ -103,9 +103,9 @@ test('a registered passkey signs in once per challenge with user verification an
 	const authenticator = softAuthenticator(TEST_CONFIG.publicOrigin);
 	await post('/api/auth/passkeys/register/verify', { response: authenticator.register((await post('/api/auth/passkeys/register/options')).json().challenge) });
 	const response = authenticator.authenticate((await post('/api/auth/passkeys/sign-in/options')).json().challenge);
-	const signIn = await post('/api/auth/passkeys/sign-in/verify', { response, authorize: 'client_id=mono-front&state=a/b?c' });
-	assert.deepEqual(signIn.json(), { redirect: '/api/oauth/authorize?client_id=mono-front&state=a%2Fb%3Fc' });
-	assert.match(String(signIn.headers['set-cookie']), /^__Host-mono_session=/);
+	const signIn = await post('/api/auth/passkeys/sign-in/verify', { response, authorize: 'client_id=front&state=a/b?c' });
+	assert.deepEqual(signIn.json(), { redirect: '/api/oauth/authorize?client_id=front&state=a%2Fb%3Fc' });
+	assert.match(String(signIn.headers['set-cookie']), /^__Host-session=/);
 	assert.ok(statements.some((statement) => statement.sql.startsWith('INSERT INTO sessions') && statement.params[1] === '7' && statement.params[2] === 'full'));
 	assert.equal(passkeys.get(authenticator.id)?.counter, 1);
 	assert.equal((await post('/api/auth/passkeys/sign-in/verify', { response, authorize: 'x=1' })).statusCode, 400);

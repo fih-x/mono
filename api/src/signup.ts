@@ -5,7 +5,7 @@ import { selectRows, type Db } from './db.ts';
 import { fetchProfile, startAuthorization, type ProviderName } from './providers.ts';
 import { COOKIE_OPTIONS, startSession } from './session.ts';
 
-const FLOW_COOKIE = '__Host-mono_oauth';
+const FLOW_COOKIE = '__Host-oauth';
 const FLOW_SECONDS = 10 * 60;
 const RATE_LIMIT = { max: 10, timeWindow: '1 minute' };
 const PARAMS = { type: 'object', properties: { provider: { enum: ['google', 'github'] } }, required: ['provider'] };
@@ -16,11 +16,11 @@ const CALLBACK_QUERY = {
 
 type Route = { Params: { provider: ProviderName }; Querystring: { code?: string; state?: string } };
 
-// Google/GitHub never log in. `start` creates an account (an existing identity or email is sent to mono's own sign-in);
+// Google/GitHub never log in. `start` creates an account (an existing identity or email is sent to our own passkey sign-in);
 // `recover` re-verifies an existing identity. Both end in an enrollment session that may only register one passkey.
-export async function signupRoutes(app: FastifyInstance, options: { publicOrigin: string; db: Db; providers: Config['providers'] }) {
+export async function signupRoutes(app: FastifyInstance, options: { publicOrigin: string; productName: string; db: Db; providers: Config['providers'] }) {
 	await app.register(rateLimit, { global: false });
-	const client = (provider: ProviderName) => ({ ...options.providers[provider], redirectUri: `${options.publicOrigin}/api/auth/oauth/${provider}/callback` });
+	const client = (provider: ProviderName) => ({ ...options.providers[provider], redirectUri: `${options.publicOrigin}/api/auth/oauth/${provider}/callback`, userAgent: options.productName });
 
 	for (const intent of ['start', 'recover']) {
 		app.get<Route>(`/api/auth/oauth/:provider/${intent}`, { schema: { params: PARAMS }, config: { rateLimit: RATE_LIMIT } }, async (request, reply) => {
