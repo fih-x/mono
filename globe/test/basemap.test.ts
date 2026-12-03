@@ -72,9 +72,9 @@ test('zooming in keeps loading the whole-world tile and the ancestors of the vis
 	const layer = new BaseMapLayer();
 	const pass = { setPipeline: () => {}, setBindGroup: () => {} } as never;
 	const camera = { lon: 10, lat: 45, altitude: 2, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 };
-	layer.draw(pass, { camera, zoom: 2 } as never);
-	const parents = [...layer.pending.keys()].filter((key) => key.startsWith('2/'));
-	layer.draw(pass, { camera, zoom: 3 } as never);
+	layer.draw(pass, { camera } as never);
+	const parents = [...layer.pending.keys()].filter((key) => key.startsWith('3/'));
+	layer.draw(pass, { camera: { ...camera, altitude: 0.5 } } as never);
 	assert.deepEqual([parents.length > 0, parents.filter((key) => !layer.pending.has(key)), layer.pending.has('0/0/0')], [true, [], true]);
 });
 
@@ -94,6 +94,6 @@ test('cached tiles that come into view fade in rather than appear at once', () =
 	for (const key of ['0/0/0', '1/0/0', '1/1/0', '1/0/1', '1/1/1']) layer.cache.set(key, { center: [0, 0, 0], segments: key, count: 1, ready: 0 } as never);
 	const drawn: string[] = [];
 	const pass = { setPipeline: () => {}, setBindGroup: () => {}, setVertexBuffer: (_: number, key: string) => drawn.push(key), draw: () => {} } as never;
-	layer.draw(pass, { camera: { lon: 10, lat: 45, altitude: 2, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 }, zoom: 1, eye: [0, 0, 3] } as never);
+	layer.draw(pass, { camera: { lon: 10, lat: 45, altitude: 4, tilt: 0, heading: 0, fov: Math.PI / 4, aspect: 1 }, zoom: 1, eye: [0, 0, 3] } as never);
 	assert.deepEqual(drawn, ['0/0/0']);
 });

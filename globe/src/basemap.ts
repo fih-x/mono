@@ -61,7 +61,7 @@ export class BaseMapLayer implements Layer {
 	}
 
 	draw(pass: GPURenderPassEncoder, frame: Frame): void {
-		const visible = visibleTiles(frame.camera, frame.zoom);
+		const visible = visibleTiles(frame.camera);
 		stream(this.retryable(streamed(visible, this.pending)), this.cache, this.pending, (key, signal) => this.load(key, signal));
 		pass.setPipeline(this.pipeline);
 		pass.setBindGroup(0, this.group);
