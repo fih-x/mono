@@ -1,4 +1,5 @@
-import type { FastifyInstance } from 'fastify';
+import rateLimit from '@fastify/rate-limit';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { iso } from './account.ts';
 import { requireAccount } from './bearer.ts';
 import { debitReport, refundReport } from './credits/reports.ts';
@@ -6,6 +7,10 @@ import { selectRows, type Db, type Row } from './db.ts';
 import type { Keenable } from './keenable.ts';
 import { untrusted, type Llm } from './llm.ts';
 import { reportPrice } from './pricing.ts';
+
+// Every report spends Keenable and LLM money even when it fails and is refunded, so ordering is limited per account.
+const REPORTS_PER_MINUTE = 5;
+const REPORTS_PER_DAY = 20;
 
 export const REPORT_REQUEST = {
 	query: { type: 'string', minLength: 1, maxLength: 500 },
@@ -49,14 +54,18 @@ async function readReport(db: Db, accountId: string, id: string) {
 // Reports on chosen sources: the price depends only on how many sources are fetched.
 export async function reportRoutes(app: FastifyInstance, { db, keenable, llm }: { db: Db; keenable: Keenable; llm: Llm }) {
 	app.addHook('preHandler', requireAccount(db));
+	await app.register(rateLimit, { global: false, hook: 'preHandler', keyGenerator: (request: FastifyRequest) => request.accountId });
 
 	app.post<{ Body: { query: string; urls: string[] } }>('/quote', { schema: { body: QUOTE_BODY } }, async (request) => ({ price: reportPrice(request.body.urls.length) }));
 
 	// Synchronous: takes the price first, writes the report, and refunds it if anything fails.
-	app.post<{ Body: { query: string; urls: string[]; price: number }; Headers: { 'idempotency-key': string } }>('/', { schema: { body: REPORT_BODY, headers: KEY_HEADERS } }, async (request, reply) => {
+	app.post<{ Body: { query: string; urls: string[]; price: number }; Headers: { 'idempotency-key': string } }>('/', { schema: { body: REPORT_BODY, headers: KEY_HEADERS }, config: { rateLimit: { max: REPORTS_PER_MINUTE, timeWindow: '1 minute' } } }, async (request, reply) => {
 		const { query, urls, price } = request.body;
 		const expected = reportPrice(urls.length);
 		if (price !== expected) return reply.code(409).send({ error: 'price_changed', price: expected });
+		// A retry of an order already taken is not a new report: it gets its report back below, even at the daily limit.
+		const [today] = await selectRows(db, 'SELECT (SELECT COUNT(*) FROM reports WHERE account_id = ? AND created_at > NOW() - INTERVAL 1 DAY) AS n, EXISTS (SELECT 1 FROM reports WHERE account_id = ? AND request_key = ?) AS retry', [request.accountId, request.accountId, request.headers['idempotency-key']]);
+		if (Number(today?.n) >= REPORTS_PER_DAY && Number(today?.retry) === 0) return reply.code(429).send({ error: 'daily_limit' });
 		const debit = await debitReport(db, request.accountId, request.headers['idempotency-key'], { query, sources: urls, price });
 		if (!debit.ok && debit.reason === 'insufficient_credits') return reply.code(422).send({ error: 'insufficient_credits' });
 		if (!debit.ok) return readReport(db, request.accountId, debit.reportId);
