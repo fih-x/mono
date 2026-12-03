@@ -3,12 +3,10 @@ import { tileSegments, visibleTiles, type Vec3 } from './geometry.ts';
 import { decodeTile } from './mvt.ts';
 import { COPY_DST, DEPTH_FORMAT, FRAME_WGSL, UNIFORM, VERTEX, type Frame, type Gpu, type Layer } from './renderer.ts';
 import { BUILDING_STYLE, STYLES, styleOf } from './style.ts';
-import { drawable, stream, streamed, TileCache } from './tiles.ts';
+import { drawable, fetchTile, stream, streamed, TileCache } from './tiles.ts';
 
 // OpenStreetMap vector tiles (OpenMapTiles schema) from OpenFreeMap, through back's tile proxy, which names the tile URLs.
 const TILEJSON = '/globe/tiles.json';
-// A tile whose fetch failed waits this long before it is asked for again; a tile that merely left the view does not wait.
-const RETRY_MS = 10_000;
 
 // Each segment is a screen-space quad of its style's width, with a soft 1 px edge and a slight per-segment wobble.
 const LINES_WGSL = /* wgsl */ `${FRAME_WGSL}
@@ -123,10 +121,8 @@ export class BaseMapLayer implements Layer {
 	// whole-world fallback goes first, since on a slow link it would otherwise share the bandwidth with every big tile.
 	load(key: string, signal: AbortSignal): void {
 		const [z, x, y] = key.split('/').map(Number) as [number, number, number];
-		this.template
-			.then((template) => fetch(template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y)), { signal, priority: z === 0 ? 'high' : 'low' }))
-			.then(async (response) => {
-				if (!response.ok) throw new Error(`tile ${key}: ${response.status}`);
+		const url = this.template.then((template) => template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y)));
+		fetchTile(url, key, signal, z === 0 ? 'high' : 'low', this.pending, this.failed, async (response) => {
 				const layers = decodeTile(new Uint8Array(await response.arrayBuffer()));
 				const { center, segments: lines } = tileSegments(z, x, y, layers, styleOf);
 				const { faces, edges } = buildingMeshes(z, x, y, layers.get('building') ?? { extent: 1, features: [] }, center, BUILDING_STYLE);
@@ -142,11 +138,7 @@ export class BaseMapLayer implements Layer {
 				device.queue.writeBuffer(faceBuffer, 0, faces);
 				const faceGroup = device.createBindGroup({ layout: this.facePipeline.getBindGroupLayout(1), entries: [{ binding: 0, resource: { buffer: offset } }] });
 				this.cache.set(key, { center, segments: buffer, count: segments.length / 7, offset, group, ready: performance.now(), faces: faceBuffer, faceCount: faces.length / 3, faceGroup });
-			})
-			.then(
-				() => signal.aborted || (this.pending.delete(key), this.failed.delete(key)),
-				() => signal.aborted || (this.pending.delete(key), this.failed.set(key, Date.now() + RETRY_MS)),
-			);
+		});
 	}
 
 	detach(): void {
